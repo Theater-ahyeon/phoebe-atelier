@@ -1,4 +1,4 @@
 node_modules/
-mock/client.js
+**/mock/client.js
 *.log
 .DS_Store
