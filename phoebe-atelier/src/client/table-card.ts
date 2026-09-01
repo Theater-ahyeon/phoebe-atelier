@@ -1,0 +1,357 @@
+/**
+ * DSH 0.1.1 wide-markdown-table preview/expand treatment.
+ *
+ * The official renderer marks >=4-column tables with the bare `md-table-wide`
+ * hook and expands them out of the message column. In the skin bubble that
+ * makes tables readable, but the sudden white slab competes with the chat
+ * rhythm. This module keeps the table embedded by default, marks genuinely
+ * overflowing tables as expandable, and opens a skin-owned enlarged clone on
+ * explicit user intent. The renderer owns the original table subtree, so the
+ * enhancer decorates that wrapper in place and never reparents it.
+ *
+ * Every observer, listener, overlay, and attribute write is owned here and
+ * released by the returned disposer: application order, hot switching, and
+ * partial failures cannot leave a wrapper decorated.
+ */
+import type { Context } from '@deepseek-ai/cordis'
+
+export const PHOEBE_TABLE_SELECTOR = '.md-table-wide'
+export const PHOEBE_TABLE_FILL_SELECTOR = '.md-table-wide'
+const SKIN_OWNER = 'phoebe-atelier'
+const EXPANDABLE_ATTRIBUTE = 'data-phoebe-table-expandable'
+const OPEN_ATTRIBUTE = 'data-phoebe-table-open'
+const FRAME_ATTRIBUTE = 'data-phoebe-table-frame'
+const CONTROL_ATTRIBUTE = 'data-phoebe-table-expand'
+const SCROLL_SUPPRESSED_ATTRIBUTE = 'data-phoebe-table-scroll-suppressed'
+const OVERLAY_ATTRIBUTE = 'data-phoebe-table-lightbox'
+const MODAL_DIALOG_SELECTOR = "[role='dialog'][aria-modal='true']"
+const EXPANDED_HORIZONTAL_CHROME = 96
+const EXPANDED_MIN_WIDTH = 560
+const LIGHTBOX_EDGE_GAP = 56
+
+interface AttributeLease {
+  originalValue: string | null
+  owners: Set<symbol>
+}
+
+interface ControlLease {
+  button: HTMLButtonElement
+  owners: Map<symbol, () => void>
+  onClick: (event: MouseEvent) => void
+}
+
+const attributeLeases = new WeakMap<HTMLElement, Map<string, AttributeLease>>()
+const controlLeases = new WeakMap<HTMLElement, ControlLease>()
+
+function setLeasedAttribute(element: HTMLElement, attribute: string, owner: symbol, active: boolean): void {
+  let attributes = attributeLeases.get(element)
+  let lease = attributes?.get(attribute)
+  if (active) {
+    if (attributes === undefined) {
+      attributes = new Map()
+      attributeLeases.set(element, attributes)
+    }
+    if (lease === undefined) {
+      lease = { originalValue: element.getAttribute(attribute), owners: new Set() }
+      attributes.set(attribute, lease)
+    }
+    lease.owners.add(owner)
+    element.setAttribute(attribute, '')
+    return
+  }
+  if (lease === undefined || attributes === undefined) return
+  lease.owners.delete(owner)
+  if (lease.owners.size > 0) {
+    element.setAttribute(attribute, '')
+    return
+  }
+  if (element.getAttribute(attribute) === '') {
+    if (lease.originalValue === null) element.removeAttribute(attribute)
+    else element.setAttribute(attribute, lease.originalValue)
+  }
+  attributes.delete(attribute)
+  if (attributes.size === 0) attributeLeases.delete(element)
+}
+
+function acquireControl(wrapper: HTMLElement, owner: symbol, activate: () => void): HTMLButtonElement {
+  let lease = controlLeases.get(wrapper)
+  if (lease === undefined) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.hidden = true
+    button.setAttribute(CONTROL_ATTRIBUTE, '')
+    button.dataset.skinOwner = SKIN_OWNER
+    button.setAttribute('aria-label', '展开表格预览')
+    button.title = '展开表格预览'
+    const owners = new Map<symbol, () => void>()
+    const onClick = (event: MouseEvent): void => {
+      if (!wrapper.hasAttribute(EXPANDABLE_ATTRIBUTE)) return
+      const current = Array.from(owners.values()).at(-1)
+      if (current === undefined) return
+      event.stopPropagation()
+      current()
+    }
+    button.addEventListener('click', onClick)
+    lease = { button, owners, onClick }
+    controlLeases.set(wrapper, lease)
+  }
+  lease.owners.set(owner, activate)
+  try {
+    if (lease.button.parentElement !== wrapper) wrapper.append(lease.button)
+  } catch (error) {
+    releaseControl(wrapper, owner)
+    throw error
+  }
+  return lease.button
+}
+
+function releaseControl(wrapper: HTMLElement, owner: symbol): void {
+  const lease = controlLeases.get(wrapper)
+  if (lease === undefined) return
+  lease.owners.delete(owner)
+  if (lease.owners.size > 0) return
+  lease.button.removeEventListener('click', lease.onClick)
+  lease.button.remove()
+  controlLeases.delete(wrapper)
+}
+
+interface TableCardRuntime {
+  dispose(): void
+}
+
+interface TableBinding {
+  button: HTMLButtonElement
+  onPointerLeave: () => void
+  onScroll: () => void
+}
+
+interface OverlayState {
+  root: HTMLDivElement
+  source: HTMLElement
+  onClick: (event: MouseEvent) => void
+  onKeyDown: (event: KeyboardEvent) => void
+}
+
+function isForeignModalDialog(element: Element): boolean {
+  return element.matches(MODAL_DIALOG_SELECTOR)
+    && !element.hasAttribute(OVERLAY_ATTRIBUTE)
+    && element.closest(`[${OVERLAY_ATTRIBUTE}]`) === null
+}
+
+/**
+ * Install the wide-table geometry pass on the current body. Idempotent per
+ * call; every observer and mutation is torn down by the returned disposer.
+ */
+export function installPhoebeTableCards(_ctx: Context): TableCardRuntime {
+  const owner = Symbol('phoebe-table-card-activation')
+  const bindings = new Map<HTMLElement, TableBinding>()
+  let observer: MutationObserver | undefined
+  let resizeObserver: ResizeObserver | undefined
+  let overlay: OverlayState | undefined
+  const closingOverlays = new Map<HTMLDivElement, ReturnType<typeof setTimeout>>()
+
+  const release = (wrapper: HTMLElement): void => {
+    const binding = bindings.get(wrapper)
+    if (binding !== undefined) {
+      wrapper.removeEventListener('pointerleave', binding.onPointerLeave)
+      wrapper.removeEventListener('scroll', binding.onScroll)
+      releaseControl(wrapper, owner)
+      bindings.delete(wrapper)
+    }
+    resizeObserver?.unobserve(wrapper)
+    setLeasedAttribute(wrapper, FRAME_ATTRIBUTE, owner, false)
+    setLeasedAttribute(wrapper, EXPANDABLE_ATTRIBUTE, owner, false)
+    setLeasedAttribute(wrapper, OPEN_ATTRIBUTE, owner, false)
+    setLeasedAttribute(wrapper, SCROLL_SUPPRESSED_ATTRIBUTE, owner, false)
+  }
+
+  const closeOverlay = (immediate = false): void => {
+    if (overlay === undefined) return
+    const { root, source, onClick, onKeyDown } = overlay
+    overlay = undefined
+    setLeasedAttribute(source, OPEN_ATTRIBUTE, owner, false)
+    root.removeEventListener('click', onClick)
+    document.removeEventListener('keydown', onKeyDown)
+    if (immediate) {
+      root.remove()
+      return
+    }
+    root.dataset.phoebeTableClosing = ''
+    const timer = window.setTimeout(() => {
+      closingOverlays.delete(root)
+      root.remove()
+    }, 180)
+    closingOverlays.set(root, timer)
+  }
+
+  const removeClosingOverlays = (): void => {
+    for (const [root, timer] of closingOverlays) {
+      clearTimeout(timer)
+      root.remove()
+    }
+    closingOverlays.clear()
+  }
+
+  const hasForeignModalDialog = (): boolean => {
+    return Array.from(document.querySelectorAll(MODAL_DIALOG_SELECTOR)).some(isForeignModalDialog)
+  }
+
+  const openOverlay = (wrapper: HTMLElement): void => {
+    closeOverlay(true)
+    removeClosingOverlays()
+    if (hasForeignModalDialog()) return
+
+    const root = document.createElement('div')
+    root.setAttribute(OVERLAY_ATTRIBUTE, '')
+    root.dataset.skinOwner = SKIN_OWNER
+    root.setAttribute('role', 'dialog')
+    root.setAttribute('aria-modal', 'true')
+
+    const backdrop = document.createElement('div')
+    backdrop.dataset.phoebeTableBackdrop = ''
+
+    const panel = document.createElement('div')
+    panel.dataset.phoebeTablePanel = ''
+    const sourceTable = wrapper.querySelector<HTMLElement>('table')
+    const naturalWidth = sourceTable?.scrollWidth ?? wrapper.scrollWidth
+    const availableWidth = Math.max(EXPANDED_MIN_WIDTH, window.innerWidth - LIGHTBOX_EDGE_GAP)
+    const targetWidth = Math.min(
+      availableWidth,
+      Math.max(EXPANDED_MIN_WIDTH, Math.ceil(naturalWidth + EXPANDED_HORIZONTAL_CHROME)),
+    )
+    panel.style.setProperty('--phoebe-table-expanded-width', `${targetWidth}px`)
+
+    const close = document.createElement('button')
+    close.type = 'button'
+    close.dataset.phoebeTableClose = ''
+    close.setAttribute('aria-label', '关闭展开表格')
+
+    const scroller = document.createElement('div')
+    scroller.dataset.phoebeTableExpandedScroller = ''
+
+    const clone = wrapper.cloneNode(true) as HTMLElement
+    clone.removeAttribute(FRAME_ATTRIBUTE)
+    clone.removeAttribute(EXPANDABLE_ATTRIBUTE)
+    clone.removeAttribute(OPEN_ATTRIBUTE)
+    clone.removeAttribute(SCROLL_SUPPRESSED_ATTRIBUTE)
+    clone.removeAttribute('tabindex')
+    clone.removeAttribute('aria-label')
+    clone.querySelector(`[${CONTROL_ATTRIBUTE}]`)?.remove()
+    clone.dataset.phoebeTableExpanded = ''
+    scroller.append(clone)
+    panel.append(close, scroller)
+    root.append(backdrop, panel)
+
+    const onClick = (event: MouseEvent): void => {
+      const target = event.target
+      if (target instanceof Element
+        && (target.closest('[data-phoebe-table-close]') !== null || target.hasAttribute('data-phoebe-table-backdrop'))) {
+        closeOverlay()
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') closeOverlay()
+    }
+
+    root.addEventListener('click', onClick)
+    document.addEventListener('keydown', onKeyDown)
+    document.body.append(root)
+    setLeasedAttribute(wrapper, OPEN_ATTRIBUTE, owner, true)
+    overlay = { root, source: wrapper, onClick, onKeyDown }
+    close.focus({ preventScroll: true })
+  }
+
+  const measure = (wrapper: HTMLElement): void => {
+    if (!wrapper.isConnected) {
+      release(wrapper)
+      return
+    }
+    const table = wrapper.querySelector<HTMLElement>('table')
+    const viewport = wrapper.clientWidth
+    const natural = table?.scrollWidth ?? wrapper.scrollWidth
+    if (viewport > 0 && natural > viewport + 1) {
+      setLeasedAttribute(wrapper, EXPANDABLE_ATTRIBUTE, owner, true)
+    } else {
+      setLeasedAttribute(wrapper, EXPANDABLE_ATTRIBUTE, owner, false)
+    }
+    const button = bindings.get(wrapper)?.button
+    if (button !== undefined) button.hidden = !wrapper.hasAttribute(EXPANDABLE_ATTRIBUTE)
+  }
+
+  const adopt = (wrapper: HTMLElement): void => {
+    if (bindings.has(wrapper) || wrapper.closest(`[${OVERLAY_ATTRIBUTE}]`) !== null) return
+    const button = acquireControl(wrapper, owner, () => openOverlay(wrapper))
+    const onScroll = (): void => {
+      setLeasedAttribute(wrapper, SCROLL_SUPPRESSED_ATTRIBUTE, owner, true)
+    }
+    const onPointerLeave = (): void => {
+      setLeasedAttribute(wrapper, SCROLL_SUPPRESSED_ATTRIBUTE, owner, false)
+    }
+    bindings.set(wrapper, {
+      button,
+      onPointerLeave,
+      onScroll,
+    })
+    try {
+      setLeasedAttribute(wrapper, FRAME_ATTRIBUTE, owner, true)
+      wrapper.addEventListener('pointerleave', onPointerLeave)
+      wrapper.addEventListener('scroll', onScroll, { passive: true })
+      resizeObserver?.observe(wrapper)
+      measure(wrapper)
+    } catch (error) {
+      release(wrapper)
+      throw error
+    }
+  }
+
+  const runtime: TableCardRuntime = {
+    dispose(): void {
+      closeOverlay(true)
+      removeClosingOverlays()
+      observer?.disconnect()
+      resizeObserver?.disconnect()
+      resizeObserver = undefined
+      for (const wrapper of [...bindings.keys()]) release(wrapper)
+      bindings.clear()
+    },
+  }
+
+  try {
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          measure(entry.target as HTMLElement)
+        }
+      })
+    }
+
+    observer = new MutationObserver((records) => {
+      let sawForeignModal = false
+      for (const record of records) {
+        if (record.target instanceof HTMLElement) {
+          const binding = bindings.get(record.target)
+          if (binding !== undefined && binding.button.parentElement !== record.target) {
+            record.target.append(binding.button)
+          }
+        }
+        for (const node of record.addedNodes) {
+          if (!(node instanceof Element)) continue
+          if (isForeignModalDialog(node) || Array.from(node.querySelectorAll(MODAL_DIALOG_SELECTOR)).some(isForeignModalDialog)) {
+            sawForeignModal = true
+          }
+          if (node.matches(PHOEBE_TABLE_SELECTOR)) adopt(node as HTMLElement)
+          else if (node.querySelectorAll(PHOEBE_TABLE_SELECTOR).length > 0) {
+            node.querySelectorAll<HTMLElement>(PHOEBE_TABLE_SELECTOR).forEach(adopt)
+          }
+        }
+      }
+      if (sawForeignModal && overlay !== undefined) closeOverlay(true)
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    document.querySelectorAll<HTMLElement>(PHOEBE_TABLE_SELECTOR).forEach(adopt)
+    return runtime
+  } catch (error) {
+    runtime.dispose()
+    throw error
+  }
+}

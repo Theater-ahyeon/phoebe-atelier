@@ -1,0 +1,29 @@
+{
+  "id": "phoebe-atelier",
+  "name": "辉弦圣堂 · 菲比",
+  "nameEn": "Radiant Strings Atelier",
+  "author": "Theater-ahyeon",
+  "tagline": "双立绘圣堂背景、月白圣金界面与光环动效",
+  "description": "一套面向 DeepSeek Harness WebUI 的高定制动漫角色皮肤。它使用辉弦圣堂场景作为对话区背景，以月白、圣金、辉光蓝和暮蓝构成可热切换的 UI 覆盖层，并为加载、思考和工具运行状态预留稳定动画钩子。角色形象源自库洛游戏《鸣潮》菲比，仅用于非商业同人用途。",
+  "tags": [
+    "anime",
+    "phoebe",
+    "wuthering-waves",
+    "gold",
+    "cathedral",
+    "glass"
+  ],
+  "accent": "#cfa968",
+  "bodyAttr": "data-dsh-phoebe-atelier",
+  "dshCompatibility": "0.1.1rc2",
+  "package": "@dsh-external/dsh-client-ui-skin-phoebe-atelier",
+  "wiring": {
+    "id": "ui-skin-phoebe-atelier",
+    "bundleWired": false
+  },
+  "preview": {
+    "light": "preview/light.webp",
+    "dark": "preview/dark.webp"
+  },
+  "order": 6
+}
