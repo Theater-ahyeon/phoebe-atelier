@@ -10,3 +10,5 @@ phoebe-atelier/scripts/tmp-analyze*.mjs
 !phoebe-atelier/**/*.png
 !phoebe-atelier/assets/src/*.png
 !phoebe-atelier/assets/original/*.png
+phoebe-atelier/mock/client-v4.js
+phoebe-atelier/mock/debug.png
