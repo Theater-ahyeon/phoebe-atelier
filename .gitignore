@@ -2,3 +2,11 @@ node_modules/
 **/mock/client.js
 *.log
 .DS_Store
+
+# cutout pipeline debug output
+phoebe-atelier/assets/cutout-check/
+phoebe-atelier/scripts/tmp-analyze*.mjs
+*.png
+!phoebe-atelier/**/*.png
+!phoebe-atelier/assets/src/*.png
+!phoebe-atelier/assets/original/*.png
