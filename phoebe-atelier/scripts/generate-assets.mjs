@@ -37,6 +37,9 @@ const GROUPS = [
       ['palace-dark.png', 'PHOEBE_ATELIER_PALACE_DARK', 'Starlit cathedral palace backdrop (dark theme).'],
       ['main-left.png', 'PHOEBE_ATELIER_MAIN_LEFT', 'Left character layer (strings pose).'],
       ['main-right.png', 'PHOEBE_ATELIER_MAIN_RIGHT', 'Right character layer (halo pose).'],
+      ['scene-altar-heart.png', 'PHOEBE_ATELIER_SCENE_ALTAR_HEART', 'Heart-altar scene variant (light theme scene switch).'],
+      ['scene-nave.png', 'PHOEBE_ATELIER_SCENE_NAVE', 'Nave corridor scene variant (light theme scene switch).'],
+      ['scene-bright.png', 'PHOEBE_ATELIER_SCENE_BRIGHT', 'Bright hall scene variant (light theme scene switch).'],
     ],
   },
   {
@@ -59,6 +62,9 @@ const GROUPS = [
     assets: [
       ['bottom-crest.png', 'PHOEBE_ATELIER_BOTTOM_CREST', 'Raster bottom-center crest.'],
       ['bottom-trim-tile.png', 'PHOEBE_ATELIER_BOTTOM_TRIM_TILE', 'Seamless bottom trim tile.'],
+      ['composer-crest.png', 'PHOEBE_ATELIER_COMPOSER_CREST', 'Small holy crest seated on the composer top border.'],
+      ['frame-gem.png', 'PHOEBE_ATELIER_FRAME_GEM', 'Diamond knot for the sidebar frame edge midpoints (horizontal).'],
+      ['frame-gem-v.png', 'PHOEBE_ATELIER_FRAME_GEM_V', 'Diamond knot for the sidebar frame edge midpoints (vertical).'],
       ['composer-frame.png', 'PHOEBE_ATELIER_COMPOSER_FRAME', 'Hollow porcelain-and-halo plate laid over the live composer controls.'],
       ['settings-frame.png', 'PHOEBE_ATELIER_SETTINGS_FRAME', 'Hollow raster frame laid over the settings surface.'],
       ['sidebar-corner.png', 'PHOEBE_ATELIER_SIDEBAR_CORNER', 'Raster sidebar corner curl (mirrored to four corners by CSS).'],

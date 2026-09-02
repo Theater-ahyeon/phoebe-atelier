@@ -4,6 +4,7 @@
  * independent layers. The sidebar keeps the product's native vector
  * wordmark; every skin-owned write is restored by the Cordis effect disposer.
  */
+;(window as any).__BRAND_BUNDLE_VERSION = 'v-final'
 import type { Context } from '@deepseek-ai/cordis'
 import {
   PHOEBE_ATELIER_BOW_CLEAN,
@@ -18,12 +19,18 @@ import {
   PHOEBE_ATELIER_MAIN_RIGHT,
   PHOEBE_ATELIER_PALACE_DARK,
   PHOEBE_ATELIER_PALACE_LIGHT,
+  PHOEBE_ATELIER_SCENE_ALTAR_HEART,
+  PHOEBE_ATELIER_SCENE_BRIGHT,
+  PHOEBE_ATELIER_SCENE_NAVE,
 } from './background-art.generated.ts'
 import { PHOEBE_ATELIER_MAIN_RIGHT_VISION } from './vision-art.generated.ts'
 import {
   PHOEBE_ATELIER_BOTTOM_CREST,
   PHOEBE_ATELIER_BOTTOM_TRIM_TILE,
+  PHOEBE_ATELIER_COMPOSER_CREST,
   PHOEBE_ATELIER_COMPOSER_FRAME,
+  PHOEBE_ATELIER_FRAME_GEM,
+  PHOEBE_ATELIER_FRAME_GEM_V,
   PHOEBE_ATELIER_SETTINGS_FRAME,
   PHOEBE_ATELIER_SIDEBAR_CORNER,
 } from './chrome-art.generated.ts'
@@ -138,6 +145,11 @@ const WORKSPACE_FLAGS = [
 
 const WORKSPACE_FLAG_SELECTOR = WORKSPACE_FLAGS.map(flag => `[${flag}]`).join(', ')
 
+/* The workspace row the user last expanded; the ribbon follows it until a
+   session click re-anchors selection semantics. Module-level because the
+   tree decorator reads it; apply() resets it on every activation. */
+let userClickedWorkspaceKey: string | null = null
+
 const SIDEBAR_FOOTER_FLAG = 'data-phoebe-sidebar-footer'
 
 const BACKDROP_PROPERTIES = [
@@ -150,7 +162,13 @@ const BACKDROP_PROPERTIES = [
   '--phoebe-new-session-art',
   '--phoebe-sidebar-swag-art',
   '--phoebe-sidebar-corner-art',
+  '--phoebe-composer-crest-art',
   '--phoebe-composer-frame-art',
+  '--phoebe-frame-gem-art',
+  '--phoebe-frame-gem-v-art',
+  '--phoebe-scene-altar-art',
+  '--phoebe-scene-nave-art',
+  '--phoebe-scene-bright-art',
   '--phoebe-settings-frame-art',
   '--phoebe-workspace-crest-art',
   '--phoebe-workspace-ribbon-art',
@@ -339,34 +357,42 @@ function decorateWorkspaceTree(decoratedElements: Set<HTMLElement>): void {
 
     let workspaceRow: HTMLElement | undefined
     let sessionRows: HTMLElement[] = []
-    const decorateGroup = (): void => {
-      if (!workspaceRow) return
-
-      claim(workspaceRow, 'data-phoebe-workspace-row')
-      if (workspaceRow.parentElement) {
-        claim(workspaceRow.parentElement, 'data-phoebe-workspace-group')
-      }
-      sessionRows.forEach((sessionRow) => {
-        claim(sessionRow, 'data-phoebe-session-row')
-      })
-      if (sessionRows[0]) claim(sessionRows[0], 'data-phoebe-session-first')
-      if (sessionRows.at(-1)) claim(sessionRows.at(-1)!, 'data-phoebe-session-last')
-
-      const containsCurrent = workspaceRow.getAttribute('aria-expanded') === 'true'
-        && sessionRows.some(sessionRow => sessionRow.getAttribute('aria-selected') === 'true')
-      if (containsCurrent) claim(workspaceRow, 'data-phoebe-workspace-active')
-    }
-
+    const groups: Array<{ row: HTMLElement; sessions: HTMLElement[] }> = []
     rows.forEach((row) => {
       if (row.hasAttribute('aria-expanded')) {
-        decorateGroup()
+        if (workspaceRow) groups.push({ row: workspaceRow, sessions: sessionRows })
         workspaceRow = row
         sessionRows = []
       } else if (workspaceRow && row.hasAttribute('aria-selected')) {
         sessionRows.push(row)
       }
     })
-    decorateGroup()
+    if (workspaceRow) groups.push({ row: workspaceRow, sessions: sessionRows })
+
+    /* One ribbon at a time. The workspace the user last clicked wins over the
+       selected-session group until a session click re-anchors selection
+       semantics (see the sidebar click listener in apply). Switching
+       workspaces deselects every session, so the pointed group must match
+       regardless of its expansion state. */
+    const selectedGroup = groups.find(group => group.row.getAttribute('aria-expanded') === 'true'
+      && group.sessions.some(sessionRow => sessionRow.getAttribute('aria-selected') === 'true'))
+    const pointedGroup = userClickedWorkspaceKey === null
+      ? undefined
+      : groups.find(group => group.row.textContent?.trim() === userClickedWorkspaceKey)
+    const activeGroup = pointedGroup ?? selectedGroup
+
+    groups.forEach((group) => {
+      claim(group.row, 'data-phoebe-workspace-row')
+      if (group.row.parentElement) {
+        claim(group.row.parentElement, 'data-phoebe-workspace-group')
+      }
+      group.sessions.forEach((sessionRow) => {
+        claim(sessionRow, 'data-phoebe-session-row')
+      })
+      if (group.sessions[0]) claim(group.sessions[0], 'data-phoebe-session-first')
+      if (group.sessions.at(-1)) claim(group.sessions.at(-1)!, 'data-phoebe-session-last')
+      if (group === activeGroup) claim(group.row, 'data-phoebe-workspace-active')
+    })
   })
 
   const touched = new Set<HTMLElement>([...current.keys(), ...desired.keys()])
@@ -393,19 +419,16 @@ function decorateWorkspaceTree(decoratedElements: Set<HTMLElement>): void {
  * node is re-anchored when the seat's parent changes.
  */
 function ensureComposerBrand(ownedNodes: Set<Element>): boolean {
+  ;(window as any).__EB_CALLED = ((window as any).__EB_CALLED || 0) + 1
   const phaseRoot = document.querySelector<HTMLElement>(
     "[data-phase='hero'], [data-phase='active'], [data-phase='settling']",
   )
-  console.debug('[brand] enter, phaseRoot', !!phaseRoot)
-  if (!phaseRoot) { console.debug('[brand] exit: no phaseRoot'); return false }
+  if (!phaseRoot) { return false }
   const seat = phaseRoot.querySelector('[data-composer-seat]')
-  console.debug('[brand] seat', !!seat)
-  if (!seat) { console.debug('[brand] exit: no seat'); return false }
+  if (!seat) { return false }
   const existing = phaseRoot.querySelector("[data-skin-chrome='composer-brand']")
-  console.debug('[brand] existing', !!existing, 'sameParent', existing ? existing.parentElement === seat.parentElement : '-')
   if (existing && existing.parentElement === seat.parentElement) return true
   existing?.remove()
-  console.debug('[brand] inserting')
   const brand = document.createElement('div')
   brand.dataset.skinChrome = 'composer-brand'
   brand.dataset.skinOwner = SKIN_OWNER
@@ -413,7 +436,33 @@ function ensureComposerBrand(ownedNodes: Set<Element>): boolean {
   brand.innerHTML = PHOEBE_ATELIER_COMPOSER_BRAND
   seat.parentElement?.insertBefore(brand, seat)
   ownedNodes.add(brand)
-  console.debug('[brand] inserted OK')
+  return true
+}
+
+/**
+ * Mount the holy crest pendant on the composer card's top rim. A real
+ * element paints above the frame's border-image, which would otherwise cover
+ * a background-layer crest completely. Idempotent per card; the observer
+ * re-runs this when the phase machine re-mounts the card.
+ */
+function ensureComposerCrest(ownedNodes: Set<Element>): boolean {
+  const cards = [...document.querySelectorAll<HTMLElement>('[data-composer-card]')]
+  if (cards.length === 0) return false
+  const phaseRoot = document.querySelector(
+    "[data-phase='hero'], [data-phase='active'], [data-phase='settling']",
+  )
+  const card = cards.find(candidate => phaseRoot?.contains(candidate)) ?? cards[0]
+  for (const other of cards) {
+    if (other === card) continue
+    other.querySelectorAll("[data-skin-chrome='composer-crest']").forEach(el => el.remove())
+  }
+  if (card.querySelector("[data-skin-chrome='composer-crest']")) return true
+  const crest = document.createElement('div')
+  crest.dataset.skinChrome = 'composer-crest'
+  crest.dataset.skinOwner = SKIN_OWNER
+  crest.setAttribute('aria-hidden', 'true')
+  card.appendChild(crest)
+  ownedNodes.add(crest)
   return true
 }
 
@@ -451,6 +500,7 @@ export function apply(ctx: Context): void {
   let handleViewportResize: (() => void) | undefined
   let railSearchFocusFrame: number | undefined
   let recoverRailSearchFocus: ((event: MouseEvent) => void) | undefined
+  let trackWorkspacePointer: ((event: MouseEvent) => void) | undefined
   let settingsBackdropFrame: HTMLDivElement | undefined
   let observer: MutationObserver | undefined
   let titlebarOverlay: WindowControlsOverlay | undefined
@@ -462,6 +512,7 @@ export function apply(ctx: Context): void {
     delete body.dataset.phoebeComposerMotion
     delete body.dataset.phoebeSidebarCompact
     delete body.dataset.phoebeSidebarSize
+    delete body.dataset.phoebeListOverflow
     for (const [attribute, value] of previousProjectedStates) {
       if (value === null) body.removeAttribute(attribute)
       else body.setAttribute(attribute, value)
@@ -478,6 +529,10 @@ export function apply(ctx: Context): void {
     if (recoverRailSearchFocus !== undefined) {
       document.removeEventListener('click', recoverRailSearchFocus)
     }
+    if (trackWorkspacePointer !== undefined) {
+      document.removeEventListener('click', trackWorkspacePointer)
+    }
+    userClickedWorkspaceKey = null
     observer?.disconnect()
     themeColorObserver?.disconnect()
     if (titlebarOverlay !== undefined && syncTitlebarHeight !== undefined) {
@@ -550,7 +605,13 @@ export function apply(ctx: Context): void {
   body.style.setProperty('--phoebe-new-session-art', `url(${PHOEBE_ATELIER_NEW_SESSION})`)
   body.style.setProperty('--phoebe-sidebar-swag-art', `url(${PHOEBE_ATELIER_SIDEBAR_SWAG})`)
   body.style.setProperty('--phoebe-sidebar-corner-art', `url(${PHOEBE_ATELIER_SIDEBAR_CORNER})`)
+  body.style.setProperty('--phoebe-composer-crest-art', `url(${PHOEBE_ATELIER_COMPOSER_CREST})`)
   body.style.setProperty('--phoebe-composer-frame-art', `url(${PHOEBE_ATELIER_COMPOSER_FRAME})`)
+  body.style.setProperty('--phoebe-frame-gem-art', `url(${PHOEBE_ATELIER_FRAME_GEM})`)
+  body.style.setProperty('--phoebe-frame-gem-v-art', `url(${PHOEBE_ATELIER_FRAME_GEM_V})`)
+  body.style.setProperty('--phoebe-scene-altar-art', `url(${PHOEBE_ATELIER_SCENE_ALTAR_HEART})`)
+  body.style.setProperty('--phoebe-scene-nave-art', `url(${PHOEBE_ATELIER_SCENE_NAVE})`)
+  body.style.setProperty('--phoebe-scene-bright-art', `url(${PHOEBE_ATELIER_SCENE_BRIGHT})`)
   body.style.setProperty('--phoebe-settings-frame-art', `url(${PHOEBE_ATELIER_SETTINGS_FRAME})`)
   body.style.setProperty('--phoebe-workspace-crest-art', `url(${PHOEBE_ATELIER_WORKSPACE_SHIELD})`)
   body.style.setProperty('--phoebe-workspace-ribbon-art', `url(${PHOEBE_ATELIER_WORKSPACE_RIBBON})`)
@@ -577,7 +638,7 @@ export function apply(ctx: Context): void {
   widthSheet.dataset.skinOwner = SKIN_OWNER
   ownedNodes.add(widthSheet)
   document.head.append(widthSheet)
-  widthSheet.sheet!.insertRule('body { --phoebe-sidebar-width: 280px; --phoebe-sidebar-swag-height: 72.1px; --phoebe-sidebar-mascot-width: 229.6px; --phoebe-titlebar-height: 0px; }')
+  widthSheet.sheet!.insertRule('body { --phoebe-sidebar-width: 280px; --phoebe-sidebar-swag-height: 72.1px; --phoebe-sidebar-mascot-width: 229.6px; --phoebe-sidebar-corner-size: 100px; --phoebe-titlebar-height: 0px; }')
   // The official frame rules reference env(titlebar-area-height), but the
   // CSS-modules pipeline rewrites the env() identifier there too, so the
   // title-bar row silently falls back to an auto row: expanding the sidebar
@@ -645,6 +706,7 @@ export function apply(ctx: Context): void {
     widthRule.style.setProperty('--phoebe-sidebar-width', roundPx(width))
     widthRule.style.setProperty('--phoebe-sidebar-swag-height', roundPx(Math.min(94, Math.max(54, width * 0.2575))))
     widthRule.style.setProperty('--phoebe-sidebar-mascot-width', roundPx(Math.min(320, width * 0.82)))
+    widthRule.style.setProperty('--phoebe-sidebar-corner-size', roundPx(Math.min(110, Math.max(64, width * 0.36))))
     body.dataset.phoebeSidebarSize = nextSize
     if (compact) body.dataset.phoebeSidebarCompact = ''
     else delete body.dataset.phoebeSidebarCompact
@@ -654,6 +716,7 @@ export function apply(ctx: Context): void {
     widthRule.style.setProperty('--phoebe-sidebar-width', '0px')
     widthRule.style.setProperty('--phoebe-sidebar-swag-height', '54px')
     widthRule.style.setProperty('--phoebe-sidebar-mascot-width', '0px')
+    widthRule.style.setProperty('--phoebe-sidebar-corner-size', '0px')
     body.dataset.phoebeSidebarSize = 'rail'
     body.dataset.phoebeSidebarCompact = ''
   }
@@ -737,13 +800,38 @@ export function apply(ctx: Context): void {
   }
   document.addEventListener('click', recoverRailSearchFocus)
 
+  /* Expanding a workspace points the ribbon at it (the host only moves
+     aria-selected when a session inside is clicked, so ribbon state would
+     otherwise stay on whichever workspace already holds the selection). */
+  trackWorkspacePointer = (event: MouseEvent): void => {
+    const target = event.target instanceof Element
+      ? event.target.closest<HTMLElement>('[role="treeitem"]')
+      : null
+    const sidebar = target?.closest<HTMLElement>(SIDEBAR_COLUMN_SELECTOR)
+    if (target === null || sidebar === null) return
+    if (target.hasAttribute('aria-expanded')) {
+      const key = target.textContent?.trim() ?? null
+      if (userClickedWorkspaceKey !== key) {
+        userClickedWorkspaceKey = key
+        decorateWorkspaceTree(decoratedElements)
+      }
+    } else if (target.hasAttribute('aria-selected') && userClickedWorkspaceKey !== null) {
+      userClickedWorkspaceKey = null
+      decorateWorkspaceTree(decoratedElements)
+    }
+  }
+  document.addEventListener('click', trackWorkspacePointer)
+
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver((entries) => {
       // Sidebar entries drive the ornament width; conversation-area entries
       // drive the layout lease so maid tracking re-tracks during any push
       // (right/bottom workbench panels) without transition lag.
       for (const entry of entries) {
-        if (entry.target === observedSidebar) applySidebarWidth(entry.contentRect.width)
+        if (entry.target === observedSidebar) {
+          applySidebarWidth(entry.contentRect.width)
+          syncListOverflow()
+        }
         else if (entry.target === observedChatArea) handleViewportResize?.()
       }
     })
@@ -811,6 +899,8 @@ export function apply(ctx: Context): void {
   decorateWorkspaceTree(decoratedElements)
   ensureChatAreaStage(characterStage)
   ensureChatAreaChrome(topTrim, bottomTrim)
+  ensureComposerBrand(ownedNodes)
+  ensureComposerCrest(ownedNodes)
   ensureResizeObserved()
   const initialSidebar = document.querySelector<HTMLElement>(SIDEBAR_COLUMN_SELECTOR)
   if (initialSidebar) applySidebarWidth(initialSidebar.getBoundingClientRect().width)
@@ -826,10 +916,34 @@ export function apply(ctx: Context): void {
     ensureChatAreaStage(characterStage)
     ensureChatAreaChrome(topTrim, bottomTrim)
     ensureComposerBrand(ownedNodes)
+    ensureComposerCrest(ownedNodes)
     ensureResizeObserved()
     const sidebar = document.querySelector<HTMLElement>(SIDEBAR_COLUMN_SELECTOR)
     if (sidebar === null) clearSidebarWidth()
     else if (resizeObserver === undefined) applySidebarWidth(sidebar.getBoundingClientRect().width)
+    syncListOverflow()
+  }
+
+  /* The host session list overflows VISIBLY (no scrollbar), so rows can run
+     straight through the mascot's seat. Fade the mascot whenever any row
+     actually intersects its zone. */
+  const syncListOverflow = (): void => {
+    const sidebar = document.querySelector<HTMLElement>(SIDEBAR_COLUMN_SELECTOR)
+    const mascot = document.querySelector<HTMLElement>("[data-skin-chrome='sidebar-mascot']")
+    if (sidebar === null || mascot === null || !mascot.isConnected) return
+    const mascotRect = mascot.getBoundingClientRect()
+    let overlap = false
+    for (const row of sidebar.querySelectorAll<HTMLElement>('[role="treeitem"]')) {
+      const rect = row.getBoundingClientRect()
+      if (rect.height === 0) continue
+      if (rect.bottom >= mascotRect.top && rect.top <= mascotRect.bottom) {
+        overlap = true
+        break
+      }
+    }
+    const current = body.getAttribute('data-phoebe-list-overflow')
+    if (overlap && current === null) body.dataset.phoebeListOverflow = ''
+    else if (!overlap && current !== null) delete body.dataset.phoebeListOverflow
   }
 
   const isSkinChrome = (node: Node): boolean => (
@@ -911,12 +1025,15 @@ export function apply(ctx: Context): void {
       ensureChatAreaStage(characterStage)
       ensureChatAreaChrome(topTrim, bottomTrim)
       ensureComposerBrand(ownedNodes)
+    ensureComposerCrest(ownedNodes)
     ensureComposerBrand(ownedNodes)
+    ensureComposerCrest(ownedNodes)
       ensureResizeObserved()
     }
     if (backdropChanged) syncBackdrop()
     if (composerChanged) {
       syncComposerMotion()
+      ensureComposerCrest(ownedNodes)
     }
     if (settingsStateChanged || projectedStateChanged) syncSettingsBackdropFrame()
   })

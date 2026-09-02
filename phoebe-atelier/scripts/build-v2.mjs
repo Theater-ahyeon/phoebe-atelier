@@ -17,15 +17,27 @@ import { fileURLToPath } from 'node:url'
 const root = dirname(fileURLToPath(import.meta.url)) + '/..'
 const stage = join(root, 'v2')
 const css = readFileSync(join(root, 'src/client/phoebe-atelier.module.css'), 'utf8')
-// v2 作用域迁移: 皮肤样式挂 loader 拥有的 html[data-dsh-skin]（静态预览器与
-// 运行时 skin-center 都认它）；皮肤自带的 body 属性仅作 hooks 内部状态。
-const SCOPE = "html[data-dsh-skin='phoebe-atelier'] body"
+// v2 作用域: skin-center 在下发 /stylesheet 时已把每条选择器强制挂到
+// html[data-dsh-skin="<id>"] 下（body 头保持原样、其余变其后代），这里
+// 不能再预置一层前缀——双重前缀永不匹配，整张皮肤会退化成无样式。
+// 皮肤自带的 body[data-dsh-phoebe-atelier] 交由服务端转换，保持原头即可。
+// 唯一例外是 html[data-dsh-phoebe-*] 头：customization 投影在 <html> 上，
+// 而服务端转换只会把 html[data-ds-*]（官方属性）改写到 body，皮肤自有
+// html 属性会被变成 scope 的后代而永不匹配。v2 构建把它们合并为
+// body[data-dsh-phoebe-atelier][data-dsh-phoebe-*] 复合属性头，v2-entry
+// 的 apply 包装负责把 html 上的这些属性镜像到 body。
 // 静态预览器不执行 hooks, 资产变量未定义。border-image-source 的 var 必须带
 // 兜底: 用 market/dist 整树拷贝出的资产相对路径 (assets/skins/<id>/assets/..),
 // 预览与试穿都能显示真实贴片; 运行时 hooks 以 ctx.assetBase 绝对 URL 覆盖。
 const SKIN_ASSET_DIR = 'assets/skins/phoebe-atelier/assets'
 const ART_FALLBACK_FILES = {
+  'composer-crest-art': 'composer-crest.webp',
   'composer-frame-art': 'composer-frame.webp',
+  'frame-gem-art': 'frame-gem.webp',
+  'frame-gem-v-art': 'frame-gem-v.webp',
+  'scene-altar-art': 'scene-altar-heart.webp',
+  'scene-nave-art': 'scene-nave.webp',
+  'scene-bright-art': 'scene-bright.webp',
   'new-session-art': 'new-session.webp',
   'workspace-ribbon-art': 'workspace-ribbon.webp',
   'settings-frame-art': 'settings-frame.webp',
@@ -48,7 +60,13 @@ const FALLBACKS = Object.fromEntries([
   ['--phoebe-titlebar-height', '0px'],
 ])
 const scopedCss = () => {
-  let out = css.replaceAll('body[data-dsh-phoebe-atelier]', SCOPE)
+  // html[data-dsh-phoebe-*='v'] ... body[data-dsh-phoebe-atelier] 头合并为
+  // body[data-dsh-phoebe-atelier][data-dsh-phoebe-*='v']（属性顺序无关，
+  // 镜像观察器保证 body 上存在同名属性）。
+  let out = css.replace(
+    /((?:html\[data-dsh-phoebe-[a-z-]+(?:='[a-z-]+)'\])+)(\s+)body\[data-dsh-phoebe-atelier\]/g,
+    (_m, htmlAttrs, gap) => `body[data-dsh-phoebe-atelier]${htmlAttrs.replaceAll('html[', '[')}${gap}`,
+  )
   for (const [k, fb] of Object.entries(FALLBACKS)) {
     out = out.replaceAll(`var(${k})`, `var(${k}, ${fb})`)
   }
@@ -62,6 +80,9 @@ const ASSETS = {
     ['PHOEBE_ATELIER_PALACE_DARK', 'palace-dark.webp'],
     ['PHOEBE_ATELIER_MAIN_LEFT', 'main-left.webp'],
     ['PHOEBE_ATELIER_MAIN_RIGHT', 'main-right.webp'],
+    ['PHOEBE_ATELIER_SCENE_ALTAR_HEART', 'scene-altar-heart.webp'],
+    ['PHOEBE_ATELIER_SCENE_NAVE', 'scene-nave.webp'],
+    ['PHOEBE_ATELIER_SCENE_BRIGHT', 'scene-bright.webp'],
   ],
   'vision-art.generated.ts': [
     ['PHOEBE_ATELIER_MAIN_RIGHT_VISION', 'main-right-vision.webp'],
@@ -69,7 +90,10 @@ const ASSETS = {
   'chrome-art.generated.ts': [
     ['PHOEBE_ATELIER_BOTTOM_CREST', 'bottom-crest.webp'],
     ['PHOEBE_ATELIER_BOTTOM_TRIM_TILE', 'bottom-trim-tile.webp'],
+    ['PHOEBE_ATELIER_COMPOSER_CREST', 'composer-crest.webp'],
     ['PHOEBE_ATELIER_COMPOSER_FRAME', 'composer-frame.webp'],
+    ['PHOEBE_ATELIER_FRAME_GEM', 'frame-gem.webp'],
+    ['PHOEBE_ATELIER_FRAME_GEM_V', 'frame-gem-v.webp'],
     ['PHOEBE_ATELIER_SETTINGS_FRAME', 'settings-frame.webp'],
     ['PHOEBE_ATELIER_SIDEBAR_CORNER', 'sidebar-corner.webp'],
   ],

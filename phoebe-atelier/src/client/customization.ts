@@ -10,6 +10,7 @@ const ATTR_FONT = 'data-dsh-phoebe-font'
 const ATTR_MODEL_EXIT = 'data-dsh-phoebe-model-exit'
 const ATTR_MODEL = 'data-dsh-phoebe-model'
 const ATTR_COMPOSER_MODE = 'data-phoebe-composer-mode'
+const ATTR_SCENE = 'data-phoebe-scene'
 
 export function modelFamily(name: string): 'pro' | 'flash' | 'flash-vision' | null {
   const compact = name.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -91,6 +92,7 @@ export function installPhoebeCustomization(root: HTMLElement = document.document
     if (modelExit) startModelObserver()
     else stopModelObserver()
     projector.set(ATTR_COMPOSER_MODE, typeof state.values.composerMode === 'string' ? state.values.composerMode : 'persistent')
+    projector.set(ATTR_SCENE, typeof state.values.scene === 'string' ? state.values.scene : 'cathedral')
   }
 
   return exposeSkinCustomization({
@@ -124,6 +126,21 @@ export function installPhoebeCustomization(root: HTMLElement = document.document
         options: [
           { value: 'system', label: '系统默认无衬线', labelEn: 'System default sans' },
           { value: 'serif', label: 'Georgia 衬线（#22）', labelEn: 'Georgia serif (#22)' },
+        ],
+      },
+      {
+        key: 'scene',
+        type: 'select',
+        label: '对话区场景',
+        labelEn: 'Conversation scene',
+        description: '亮色主题下的圣堂场景变体；暗色主题始终使用星夜圣堂。',
+        descriptionEn: 'Cathedral scene variants for the light theme; the dark theme always uses the starlit cathedral.',
+        defaultValue: 'cathedral',
+        options: [
+          { value: 'cathedral', label: '辉弦圣堂（默认）', labelEn: 'Radiant cathedral (default)' },
+          { value: 'altar', label: '心辉圣坛', labelEn: 'Heart altar' },
+          { value: 'nave', label: '中殿长廊', labelEn: 'Cathedral nave' },
+          { value: 'bright', label: '白辉大厅', labelEn: 'Bright hall' },
         ],
       },
       {

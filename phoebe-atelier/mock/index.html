@@ -4402,7 +4402,6 @@ html.dark body { }
   </main>
 </div></div>
 <script>
-window.__BRAND_BUNDLE_VERSION = 'probe-';
 var phoebeSkin = (() => {
   var __defProp = Object.defineProperty;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -5364,6 +5363,7 @@ var phoebeSkin = (() => {
   }
 
   // src/client/index.ts
+  window.__BRAND_BUNDLE_VERSION = "v-final";
   var SKIN_TITLE = "\u8F89\u5F26\u5723\u5802 \xB7 \u83F2\u6BD4 \xB7 DeepSeek Harness";
   var SKIN_OWNER2 = "phoebe-atelier";
   var SKIN_SYSTEM_CHROME_COLOR = "#10152c";
@@ -5648,15 +5648,18 @@ var phoebeSkin = (() => {
     }
   }
   function ensureComposerBrand(ownedNodes) {
-    window.__eb = (window.__eb || 0) + 1;
-    window.__eb = (window.__eb || 0) + 1;
+    ;
+    window.__EB_CALLED = (window.__EB_CALLED || 0) + 1;
     const phaseRoot = document.querySelector(
       "[data-phase='hero'], [data-phase='active'], [data-phase='settling']"
     );
-    if (!phaseRoot) return false;
+    if (!phaseRoot) {
+      return false;
+    }
     const seat = phaseRoot.querySelector("[data-composer-seat]");
-    if (!seat) return false;
-    window.__er = (window.__er || 0) + 1;
+    if (!seat) {
+      return false;
+    }
     const existing = phaseRoot.querySelector("[data-skin-chrome='composer-brand']");
     if (existing && existing.parentElement === seat.parentElement) return true;
     existing?.remove();
@@ -5666,8 +5669,6 @@ var phoebeSkin = (() => {
     brand.setAttribute("aria-hidden", "true");
     brand.innerHTML = PHOEBE_ATELIER_COMPOSER_BRAND;
     seat.parentElement?.insertBefore(brand, seat);
-    window.__bi = (window.__bi || 0) + 1;
-    window.__bi = (window.__bi || 0) + 1;
     ownedNodes.add(brand);
     return true;
   }
@@ -5983,6 +5984,7 @@ var phoebeSkin = (() => {
     decorateWorkspaceTree(decoratedElements);
     ensureChatAreaStage(characterStage);
     ensureChatAreaChrome(topTrim, bottomTrim);
+    ensureComposerBrand(ownedNodes);
     ensureResizeObserved();
     const initialSidebar = document.querySelector(SIDEBAR_COLUMN_SELECTOR);
     if (initialSidebar) applySidebarWidth(initialSidebar.getBoundingClientRect().width);
@@ -5996,8 +5998,7 @@ var phoebeSkin = (() => {
       decorateWorkspaceTree(decoratedElements);
       ensureChatAreaStage(characterStage);
       ensureChatAreaChrome(topTrim, bottomTrim);
-      window.__SITE = (window.__SITE || 0) + 1;
-    ensureComposerBrand(ownedNodes);
+      ensureComposerBrand(ownedNodes);
       ensureResizeObserved();
       const sidebar = document.querySelector(SIDEBAR_COLUMN_SELECTOR);
       if (sidebar === null) clearSidebarWidth();
@@ -6057,10 +6058,8 @@ var phoebeSkin = (() => {
       if (!sidebarStructureChanged && chatStructureChanged) {
         ensureChatAreaStage(characterStage);
         ensureChatAreaChrome(topTrim, bottomTrim);
-        window.__SITE = (window.__SITE || 0) + 1;
-    ensureComposerBrand(ownedNodes);
-        window.__SITE = (window.__SITE || 0) + 1;
-    ensureComposerBrand(ownedNodes);
+        ensureComposerBrand(ownedNodes);
+        ensureComposerBrand(ownedNodes);
         ensureResizeObserved();
       }
       if (backdropChanged) syncBackdrop();

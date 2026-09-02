@@ -234,6 +234,83 @@ body[data-dsh-phoebe-atelier][data-phoebe-low-power]
   transition: opacity 180ms ease;
 }
 
+/* Idle breathing: a slow float on `bottom` keeps the maids alive without
+   fighting the model-exit `translate` hand-off or the height transitions. */
+@keyframes phoebeAtelierMaidBreathe {
+  0%, 100% { bottom: 0px; }
+  50% { bottom: 9px; }
+}
+
+body[data-dsh-phoebe-atelier] [data-phoebe-character='left'] {
+  animation: phoebeAtelierMaidBreathe 9s ease-in-out infinite;
+}
+
+body[data-dsh-phoebe-atelier]
+  :is([data-phoebe-character='right'], [data-phoebe-character='vision']) {
+  animation: phoebeAtelierMaidBreathe 11.5s ease-in-out infinite;
+}
+
+body[data-dsh-phoebe-atelier][data-phoebe-low-power] [data-phoebe-character] {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-dsh-phoebe-atelier] [data-phoebe-character] {
+    animation: none;
+  }
+}
+
+/* Light-theme scene variants: the customization switch projects
+   data-phoebe-scene; the dark theme always keeps the starlit cathedral. */
+body[data-dsh-phoebe-atelier][data-phoebe-scene='altar']:not([data-ds-dark-theme])
+  [data-skin-chrome='character-stage'] {
+  background-image: var(--phoebe-scene-altar-art);
+}
+
+body[data-dsh-phoebe-atelier][data-phoebe-scene='nave']:not([data-ds-dark-theme])
+  [data-skin-chrome='character-stage'] {
+  background-image: var(--phoebe-scene-nave-art);
+}
+
+body[data-dsh-phoebe-atelier][data-phoebe-scene='bright']:not([data-ds-dark-theme])
+  [data-skin-chrome='character-stage'] {
+  background-image: var(--phoebe-scene-bright-art);
+}
+
+/* Gold hairline scrollbars for the sidebar and the conversation rail. */
+body[data-dsh-phoebe-atelier]
+  :is([data-pane='sidebar'], [class*='sidebarCol'], [data-pane='conversation'], [class*='centerCol']) * {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(207, 169, 104, 0.62) transparent;
+}
+
+body[data-dsh-phoebe-atelier]
+  :is([data-pane='sidebar'], [class*='sidebarCol'], [data-pane='conversation'], [class*='centerCol']) *::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+body[data-dsh-phoebe-atelier]
+  :is([data-pane='sidebar'], [class*='sidebarCol'], [data-pane='conversation'], [class*='centerCol']) *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+body[data-dsh-phoebe-atelier]
+  :is([data-pane='sidebar'], [class*='sidebarCol'], [data-pane='conversation'], [class*='centerCol']) *::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background:
+    linear-gradient(180deg, rgba(242, 220, 171, 0.85), rgba(169, 127, 66, 0.85)) padding-box,
+    rgba(207, 169, 104, 0.3);
+}
+
+body[data-dsh-phoebe-atelier]
+  :is([data-pane='sidebar'], [class*='sidebarCol'], [data-pane='conversation'], [class*='centerCol']) *::-webkit-scrollbar-thumb:hover {
+  background:
+    linear-gradient(180deg, rgba(250, 232, 192, 0.95), rgba(196, 150, 82, 0.95)) padding-box,
+    rgba(207, 169, 104, 0.42);
+}
+
 /* The family manager projects browser-local preferences onto html. Keeping
    them outside the skin runtime means hot switching cannot leak listeners or
    timers into a later activation. */
@@ -342,14 +419,16 @@ body[data-dsh-phoebe-atelier] [data-skin-trim-layer='landing']::after {
    an independent fixed-size layer inside the conversation column. Same z
    rationale as the top curtain: below the sidebar root's z 2 context. */
 body[data-dsh-phoebe-atelier] [data-skin-chrome='bottom-trim'] {
-  position: absolute;
+  /* Pinned to the viewport bottom (the hero page can run slightly taller
+     than the fold) and without paint containment: the 150px crest must not
+     be clipped by the 60px band it hangs from. */
+  position: fixed;
   inset: auto 0 0 0;
   transform: translateY(0);
   z-index: 1;
   height: 60px;
   pointer-events: none;
   background: var(--phoebe-bottom-trim-art) left bottom / auto 30px repeat-x;
-  contain: paint;
   transition: transform 520ms cubic-bezier(0.22, 0.78, 0.2, 1);
 }
 
@@ -360,18 +439,6 @@ body[data-dsh-phoebe-atelier][data-phoebe-conversation-active] [data-skin-chrome
 body[data-dsh-phoebe-atelier][data-phoebe-composer-motion]
   [data-skin-chrome='bottom-trim'] {
   will-change: transform;
-}
-
-body[data-dsh-phoebe-atelier] [data-skin-chrome='bottom-trim']::after {
-  content: '';
-  position: absolute;
-  bottom: 4px;
-  left: calc((100% - 8px) / 2);
-  width: 116px;
-  height: 150px;
-  transform: translateX(-50%);
-  background: var(--phoebe-bottom-crest-art) center / contain no-repeat;
-  filter: drop-shadow(0 3px 6px rgba(4, 11, 35, 0.34));
 }
 
 /* pointer-events does not affect painting order. Keep the semantic workspace
@@ -477,6 +544,7 @@ body[data-dsh-phoebe-atelier] :is([data-pane='conversation'], [class*='centerCol
    data-pane hooks support the forward-facing skin facade. */
 body[data-dsh-phoebe-atelier] :is([data-pane='sidebar'], [class*='sidebarCol']) {
   --dsw-alias-label-primary: #f8f3e8;
+  --dsw-alias-label-primary-bluish: #f4e9cf;
   --dsw-alias-label-secondary: #d7def0;
   --dsw-alias-label-tertiary: #b5c1dd;
   --dsw-alias-label-caption: #96a8ce;
@@ -542,58 +610,71 @@ body[data-dsh-phoebe-atelier]
   z-index: auto;
 }
 
-/* A fixed-size raster corner keeps the original curl detail intact while the
-   straight frame segments remain free to grow with the resizable sidebar. */
+/* A continuous rounded border follows all four corners (no segment ends to
+   fade), and the baroque corner rasters sit on top of the turns as ornament.
+   A faint inner runner echoes the line; diamond knots ride the edge
+   midpoints; everything scales with the sidebar width. */
 body[data-dsh-phoebe-atelier] [data-skin-chrome='sidebar-corners'] {
-  --phoebe-sidebar-frame-line-x: 1.5px;
-  --phoebe-sidebar-frame-line-y: 1.4px;
-  --phoebe-sidebar-frame-inset: 5px;
-  --phoebe-sidebar-frame-run: 92px;
+  --phoebe-sidebar-frame-inset: 6px;
   position: absolute;
-  inset: 0;
+  inset: var(--phoebe-sidebar-frame-inset);
   z-index: 4;
+  border: 1.5px solid rgba(219, 180, 115, 0.95);
+  border-radius: 14px;
+  background-origin: border-box;
   background:
-    linear-gradient(90deg, rgba(238, 210, 153, 0.94), rgba(190, 145, 75, 0.96), rgba(238, 210, 153, 0.94)) left var(--phoebe-sidebar-frame-run) top var(--phoebe-sidebar-frame-inset) / calc(100% - var(--phoebe-sidebar-frame-run) * 2) var(--phoebe-sidebar-frame-line-y) no-repeat,
-    linear-gradient(90deg, rgba(238, 210, 153, 0.94), rgba(190, 145, 75, 0.96), rgba(238, 210, 153, 0.94)) left var(--phoebe-sidebar-frame-run) bottom var(--phoebe-sidebar-frame-inset) / calc(100% - var(--phoebe-sidebar-frame-run) * 2) var(--phoebe-sidebar-frame-line-y) no-repeat,
-    linear-gradient(180deg, rgba(238, 210, 153, 0.94), rgba(190, 145, 75, 0.96), rgba(238, 210, 153, 0.94)) left var(--phoebe-sidebar-frame-inset) top var(--phoebe-sidebar-frame-run) / var(--phoebe-sidebar-frame-line-x) calc(100% - var(--phoebe-sidebar-frame-run) * 2) no-repeat,
-    linear-gradient(180deg, rgba(238, 210, 153, 0.94), rgba(190, 145, 75, 0.96), rgba(238, 210, 153, 0.94)) right var(--phoebe-sidebar-frame-inset) top var(--phoebe-sidebar-frame-run) / var(--phoebe-sidebar-frame-line-x) calc(100% - var(--phoebe-sidebar-frame-run) * 2) no-repeat,
-    linear-gradient(90deg, rgba(207, 169, 104, 0.32), rgba(207, 169, 104, 0.38), rgba(207, 169, 104, 0.32)) left 26px top 13px / calc(100% - 52px) 1px no-repeat,
-    linear-gradient(90deg, rgba(207, 169, 104, 0.32), rgba(207, 169, 104, 0.38), rgba(207, 169, 104, 0.32)) left 26px bottom 13px / calc(100% - 52px) 1px no-repeat,
-    linear-gradient(180deg, rgba(207, 169, 104, 0.32), rgba(207, 169, 104, 0.38), rgba(207, 169, 104, 0.32)) left 13px top 26px / 1px calc(100% - 52px) no-repeat,
-    linear-gradient(180deg, rgba(207, 169, 104, 0.32), rgba(207, 169, 104, 0.38), rgba(207, 169, 104, 0.32)) right 13px top 26px / 1px calc(100% - 52px) no-repeat;
+    var(--phoebe-frame-gem-art, url('assets/skins/phoebe-atelier/assets/frame-gem.webp')) calc(50% + 2px) -8px / 14px 17px no-repeat,
+    var(--phoebe-frame-gem-art, url('assets/skins/phoebe-atelier/assets/frame-gem.webp')) calc(50% + 2px) calc(100% + 8px - 17px) / 14px 17px no-repeat,
+    var(--phoebe-frame-gem-v-art, url('assets/skins/phoebe-atelier/assets/frame-gem-v.webp')) -8px calc(50% + 2px) / 17px 14px no-repeat,
+    var(--phoebe-frame-gem-v-art, url('assets/skins/phoebe-atelier/assets/frame-gem-v.webp')) calc(100% + 8px - 17px) calc(50% + 2px) / 17px 14px no-repeat,
+    radial-gradient(46% 13px at 50% calc(100% + var(--phoebe-sidebar-frame-inset) - 148px), var(--phoebe-sidebar-pedestal-color, rgba(185, 141, 62, 0.42)) 0 40%, var(--phoebe-sidebar-pedestal-fade, rgba(185, 141, 62, 0.16)) 62%, transparent 78%) center bottom / 100% 190px no-repeat;
+  pointer-events: none;
+}
+
+body[data-dsh-phoebe-atelier] [data-skin-chrome='sidebar-corners']::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 1px solid rgba(207, 169, 104, 0.32);
+  border-radius: 8px;
   pointer-events: none;
 }
 
 body[data-dsh-phoebe-atelier] [data-skin-chrome='sidebar-corners'] > [data-skin-corner] {
   position: absolute;
-  width: 88px;
-  height: 88px;
+  width: var(--phoebe-sidebar-corner-size, 100px);
+  height: var(--phoebe-sidebar-corner-size, 100px);
   background: var(--phoebe-sidebar-corner-art) center / 100% 100% no-repeat;
   filter: drop-shadow(0 1px 1px rgba(2, 7, 24, 0.42));
   transform-origin: center;
 }
 
 body[data-dsh-phoebe-atelier] [data-skin-corner='top-left'] {
-  top: 1px;
-  left: 1px;
+  top: -4px;
+  left: -4px;
   transform: scaleX(-1);
 }
 
 body[data-dsh-phoebe-atelier] [data-skin-corner='top-right'] {
-  top: 1px;
-  right: 1px;
+  top: -4px;
+  right: -4px;
 }
 
 body[data-dsh-phoebe-atelier] [data-skin-corner='bottom-right'] {
-  right: 1px;
-  bottom: 1px;
+  right: -4px;
+  bottom: -4px;
   transform: scaleY(-1);
 }
 
 body[data-dsh-phoebe-atelier] [data-skin-corner='bottom-left'] {
-  bottom: 1px;
-  left: 1px;
+  bottom: -4px;
+  left: -4px;
   transform: scale(-1);
+}
+
+/* The rail is too narrow for the corner curls and their connecting lines. */
+body[data-dsh-phoebe-atelier][data-phoebe-sidebar-size='rail'] [data-skin-chrome='sidebar-corners'] {
+  display: none;
 }
 
 body[data-dsh-phoebe-atelier] :is([data-pane='sidebar'], [class*='sidebarCol']) [class*='fade'] {
@@ -603,21 +684,41 @@ body[data-dsh-phoebe-atelier] :is([data-pane='sidebar'], [class*='sidebarCol']) 
 body[data-dsh-phoebe-atelier] [data-skin-chrome='sidebar-mascot'] {
   position: absolute;
   left: 52%;
-  bottom: calc(var(--phoebe-sidebar-swag-height) + 94px);
-  z-index: 0;
+  /* Seated right on the swag drape so the mascot stays clear of the
+     session rows; the list reserves the mascot zone via padding below. */
+  bottom: 104px;
+  /* Above the host list's backdrop plate so the mascot stays visible in the
+     free zone above the footer; pointer-events keep it click-transparent. */
+  z-index: 3;
   width: var(--phoebe-sidebar-mascot-width);
   height: auto;
-  max-height: 38%;
+  max-height: 30%;
   object-fit: contain;
   object-position: center bottom;
   pointer-events: none;
   opacity: 1;
+  transition: opacity 280ms ease;
   filter:
     saturate(1.06)
     brightness(1.1)
     contrast(1.04)
     drop-shadow(0 5px 12px rgba(2, 7, 24, 0.24));
   transform: translateX(-50%) translateZ(0);
+}
+
+/* Long session lists scroll rows through the mascot zone; fade the mascot
+   out whenever the list actually overflows so text always stays readable. */
+body[data-dsh-phoebe-atelier][data-phoebe-list-overflow] [data-skin-chrome='sidebar-mascot'] {
+  opacity: 0;
+}
+
+/* Reserve the mascot zone at the end of the session list so rows never
+   scroll behind the artwork. The padding rides the tree CONTENT (never the
+   scroll viewport, whose flex height the padding would otherwise eat). */
+body[data-dsh-phoebe-atelier]
+  :is([data-pane='sidebar'], [class*='sidebarCol'])
+  [role='tree'] {
+  padding-bottom: calc(var(--phoebe-sidebar-mascot-width, 230px) * 1.08 + 116px);
 }
 
 body[data-dsh-phoebe-atelier] :is([data-pane='conversation'], [class*='centerCol']) {
@@ -783,27 +884,13 @@ body[data-dsh-phoebe-atelier] [data-phoebe-sidebar-footer] {
   box-sizing: border-box;
   position: relative;
   isolation: auto;
+  z-index: 5;
   flex: 0 0 auto;
-  min-height: calc(var(--phoebe-sidebar-swag-height) + 82px);
-  padding: calc(var(--phoebe-sidebar-swag-height) + 2px) 18px 22px;
+  min-height: 96px;
+  padding: 12px 18px 34px;
   border: 0;
   background: transparent;
   box-shadow: none;
-}
-
-body[data-dsh-phoebe-atelier] [data-phoebe-sidebar-footer]::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 0;
-  height: var(--phoebe-sidebar-swag-height);
-  background: var(--phoebe-sidebar-swag-art) center top / auto 100% no-repeat;
-  pointer-events: none;
-  filter:
-    brightness(1.1)
-    saturate(1.04)
-    contrast(1.04)
-    drop-shadow(0 4px 9px rgba(2, 8, 28, 0.26));
 }
 
 body[data-dsh-phoebe-atelier]
@@ -816,19 +903,20 @@ body[data-dsh-phoebe-atelier]
   min-height: 50px;
   padding-inline: 34px;
   color: #f2dfba;
-  border-style: solid;
-  border-width: 0 34px;
-  border-image-source: var(--phoebe-settings-frame-art);
-  border-image-slice: 0 220 0 220 fill;
-  border-image-width: 0 34px;
-  border-image-repeat: stretch;
-  border-radius: 0;
-  background: none;
+  /* Quiet double-line frame in the sidebar's own gold: one crisp main line,
+     one faint outer runner, a soft inner sheen — no raster lace. */
+  border: 1px solid rgba(233, 205, 145, 0.88);
+  border-radius: 10px;
+  outline: 1px solid rgba(207, 169, 104, 0.3);
+  outline-offset: 3px;
+  background: linear-gradient(180deg, rgba(255, 250, 238, 0.1), rgba(255, 250, 238, 0.03));
   font-family: Georgia, 'Times New Roman', serif;
   letter-spacing: 0.02em;
-  box-shadow: none;
-  filter: drop-shadow(0 4px 10px rgba(2, 8, 28, 0.26));
-  transition: color 150ms ease, filter 150ms ease, transform 150ms ease;
+  box-shadow:
+    inset 0 0 16px rgba(255, 232, 172, 0.08),
+    0 4px 10px rgba(2, 8, 28, 0.3);
+  filter: none;
+  transition: color 150ms ease, border-color 150ms ease, outline-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
 
 /* Keep the icon and label side by side in the framed wide trigger, exactly
@@ -867,10 +955,15 @@ body[data-dsh-phoebe-atelier]
     [data-slot='sidebar.settings']
     > :is(button, [role='button']):is(:hover, :focus-visible) {
   color: #fff8e8;
-  background: none;
-  filter: brightness(1.1) drop-shadow(0 5px 12px rgba(2, 8, 28, 0.3));
+  border-color: rgba(246, 220, 160, 0.95);
+  outline-color: rgba(233, 205, 145, 0.5);
+  background: linear-gradient(180deg, rgba(255, 244, 216, 0.16), rgba(255, 244, 216, 0.05));
+  box-shadow:
+    inset 0 0 20px rgba(255, 236, 178, 0.14),
+    0 5px 12px rgba(2, 8, 28, 0.34);
   transform: translateY(-1px);
-  outline: none;
+  outline: 1px solid rgba(233, 205, 145, 0.5);
+  outline-offset: 3px;
 }
 
 body[data-dsh-phoebe-atelier]
@@ -1323,6 +1416,7 @@ body[data-dsh-phoebe-atelier][data-phoebe-sidebar-size='rail']
   border: 1px solid rgba(225, 191, 124, 0.76);
   border-image: none;
   border-radius: 50%;
+  outline: none;
   color: #ebd29e;
   background: linear-gradient(145deg, rgba(77, 103, 169, 0.48), rgba(7, 18, 52, 0.82));
   box-shadow:
@@ -1941,7 +2035,7 @@ body[data-dsh-phoebe-atelier] [data-composer-card] {
   border: 0;
   border-radius: 34px;
   background:
-    linear-gradient(180deg, rgba(255, 254, 250, 0.88), rgba(244, 247, 253, 0.76)),
+    linear-gradient(180deg, rgba(255, 254, 250, 0.93), rgba(246, 248, 253, 0.84)),
     var(--dsw-specific-input-major);
   box-shadow: var(--phoebe-shadow);
 }
@@ -2159,7 +2253,8 @@ body[data-dsh-phoebe-atelier] [data-phase='hero']
   background: linear-gradient(145deg, #6079b5, #294587);
   box-shadow:
     0 4px 12px rgba(26, 50, 108, 0.28),
-    inset 0 0 0 3px rgba(255, 255, 255, 0.12);
+    inset 0 0 0 3px rgba(255, 255, 255, 0.12),
+    inset 0 0 0 1.5px rgba(242, 218, 156, 0.78);
 }
 
 body[data-dsh-phoebe-atelier] [data-phase='hero']
@@ -2197,6 +2292,25 @@ body[data-dsh-phoebe-atelier] [data-composer-card]::before {
   border-image-width: 42px 36px 34px 36px;
   border-image-repeat: stretch;
   filter: drop-shadow(0 9px 18px rgba(5, 13, 38, 0.22));
+  pointer-events: none;
+}
+
+/* The holy crest pendant: a real element so it paints ABOVE the frame's
+   border-image (a background layer would be covered by the porcelain band).
+   It hangs from the top rim — spire above the gold line, crown seated on the
+   porcelain band. */
+body[data-dsh-phoebe-atelier] [data-composer-card] > [data-skin-chrome='composer-crest'] {
+  position: absolute;
+  /* The big shield stands on the top gold line (line = border-width 42px),
+     its glass body rising into the workspace-row band above the frame. */
+  top: -75px;
+  left: 50%;
+  width: 92px;
+  height: 122px;
+  transform: translateX(-50%);
+  z-index: 3;
+  background: var(--phoebe-bottom-crest-art) center bottom / contain no-repeat;
+  filter: drop-shadow(0 3px 7px rgba(8, 16, 44, 0.28));
   pointer-events: none;
 }
 
@@ -2298,7 +2412,9 @@ body[data-dsh-phoebe-atelier] [data-phase='active'] [data-composer-card]:has(+ *
 body[data-dsh-phoebe-atelier]:not([data-ds-dark-theme])
   [data-slot='conversation.composer.dock'] > * {
   color: #4a5d82;
-  background: linear-gradient(
+  background:
+    repeating-linear-gradient(90deg, rgba(207, 169, 104, 0.09) 0 1px, transparent 1px 9px),
+    linear-gradient(
     90deg,
     transparent,
     rgba(248, 250, 255, 0.3) 10%,
@@ -2316,7 +2432,9 @@ body[data-dsh-phoebe-atelier]:not([data-ds-dark-theme])
 body[data-dsh-phoebe-atelier][data-ds-dark-theme]
   [data-slot='conversation.composer.dock'] > * {
   color: #aebdde;
-  background: linear-gradient(
+  background:
+    repeating-linear-gradient(90deg, rgba(207, 169, 104, 0.08) 0 1px, transparent 1px 9px),
+    linear-gradient(
     90deg,
     transparent,
     rgba(10, 20, 48, 0.48) 10%,
@@ -2357,7 +2475,9 @@ body[data-dsh-phoebe-atelier] [data-composer-card] button:hover:not(:disabled):n
 body[data-dsh-phoebe-atelier] [data-composer-card] button[class*='primary'] {
   border: 1px solid rgba(225, 207, 170, 0.82);
   background: linear-gradient(145deg, #6680bd, #304a91);
-  box-shadow: 0 4px 12px rgba(26, 50, 108, 0.28);
+  box-shadow:
+    0 4px 12px rgba(26, 50, 108, 0.28),
+    inset 0 0 0 1.5px rgba(242, 218, 156, 0.72);
 }
 
 /* Docked composer: echo the hero's paired circular controls while keeping the
@@ -4220,21 +4340,17 @@ body[data-dsh-phoebe-atelier][data-ds-dark-theme] :is([data-pane='sidebar'], [cl
     linear-gradient(180deg, #171d44 0%, #101535 48%, #0a0d24 100%);
 }
 
-/* ---------- 角饰 chrome 重生: 顶部大光环 + 立绘足下光台 ---------- */
+/* ---------- 角饰 chrome: 侧栏金框四角 + 立绘足下光台 ----------
+   框线与四角花饰定义在上方 sidebar-corners 主规则；此处仅按主题追加
+   底部足下光台层（swag 垂饰下的光晕台），不再覆盖框线背景。 */
 body[data-dsh-phoebe-atelier] [data-skin-chrome='sidebar-corners'] {
-  background:
-    radial-gradient(circle at 50% -34px, transparent 84px, rgba(185, 141, 62, 0.55) 85px 87px, rgba(255, 244, 214, 0.35) 88px 89px, transparent 90px) center top / 100% 212px no-repeat,
-    radial-gradient(46% 13px at 50% calc(100% - var(--phoebe-sidebar-swag-height) - 84px), rgba(185, 141, 62, 0.42) 0 40%, rgba(185, 141, 62, 0.16) 62%, transparent 78%) center bottom / 100% calc(var(--phoebe-sidebar-swag-height) + 132px) no-repeat;
+  --phoebe-sidebar-pedestal-color: rgba(185, 141, 62, 0.42);
+  --phoebe-sidebar-pedestal-fade: rgba(185, 141, 62, 0.16);
 }
 
 body[data-dsh-phoebe-atelier][data-ds-dark-theme] [data-skin-chrome='sidebar-corners'] {
-  background:
-    radial-gradient(circle at 50% -34px, transparent 84px, rgba(211, 176, 117, 0.6) 85px 87px, rgba(255, 236, 190, 0.3) 88px 89px, transparent 90px) center top / 100% 212px no-repeat,
-    radial-gradient(46% 13px at 50% calc(100% - var(--phoebe-sidebar-swag-height) - 84px), rgba(211, 176, 117, 0.5) 0 40%, rgba(211, 176, 117, 0.18) 62%, transparent 78%) center bottom / 100% calc(var(--phoebe-sidebar-swag-height) + 132px) no-repeat;
-}
-
-body[data-dsh-phoebe-atelier] [data-skin-chrome='sidebar-corners'] > [data-skin-corner] {
-  display: none;
+  --phoebe-sidebar-pedestal-color: rgba(211, 176, 117, 0.5);
+  --phoebe-sidebar-pedestal-fade: rgba(211, 176, 117, 0.18);
 }
 
 /* ---------- 铭牌: 雕版铭文 (无底框, 金色基线 + 中央环点) ---------- */
@@ -4264,15 +4380,6 @@ body[data-dsh-phoebe-atelier] [class*='logoRow']::after {
     linear-gradient(90deg, transparent, rgba(185, 141, 62, 0.75) 22% 78%, transparent) center / 100% 1px no-repeat;
 }
 
-body[data-dsh-phoebe-atelier]:not([data-ds-dark-theme]) button[class*='brand'],
-body[data-dsh-phoebe-atelier]:not([data-ds-dark-theme]) button[class*='brand'] * {
-  color: #2a3450 !important;
-}
-
-body[data-dsh-phoebe-atelier]:not([data-ds-dark-theme]) button[class*='brand'] > svg > rect {
-  fill: #b98d3e;
-}
-
 body[data-dsh-phoebe-atelier][data-ds-dark-theme] [class*='logoRow'] {
   border: 0;
   border-radius: 0;
@@ -4299,31 +4406,9 @@ body[data-dsh-phoebe-atelier][data-ds-dark-theme] [class*='logoRow']::after {
     linear-gradient(90deg, transparent, rgba(211, 176, 117, 0.75) 22% 78%, transparent) center / 100% 1px no-repeat;
 }
 
-/* ---------- 会话行: 亮色墨水字 + 鎏金晕染选中 ---------- */
-body[data-dsh-phoebe-atelier]:not([data-ds-dark-theme]) [data-phoebe-session-row] {
-  color: #39466b;
-}
-
-body[data-dsh-phoebe-atelier]:not([data-ds-dark-theme]) [data-phoebe-session-row] [class*='time'] {
-  color: #8b94aa;
-  text-shadow: none;
-}
+/* ---------- 会话行文字随侧栏海军蓝底: 羊皮纸金字, 不用亮底墨水 ---------- */
 
 body[data-dsh-phoebe-atelier]:not([data-ds-dark-theme]) [data-phoebe-session-row]:hover:not([aria-selected='true']) {
-  background: rgba(185, 141, 62, 0.09);
-}
-
-body[data-dsh-phoebe-atelier]:not([data-ds-dark-theme]) [data-phoebe-session-row][aria-selected='true'] {
-  background: linear-gradient(90deg, rgba(207, 169, 104, 0.32), rgba(207, 169, 104, 0.08));
-  color: #1f2a4a;
-}
-
-body[data-dsh-phoebe-atelier]:not([data-ds-dark-theme]) [data-phoebe-session-row][aria-selected='true'] [class*='title'] {
-  color: #1f2a4a;
-  text-shadow: none;
-}
-
-body[data-dsh-phoebe-atelier]:not([data-ds-dark-theme]) [data-phoebe-workspace-row]:hover {
   background: rgba(185, 141, 62, 0.09);
 }
 
