@@ -43,7 +43,7 @@ const TOTAL_MAX = 100 // L1 distance from the background reference
 const BLUE_PHASE_MAX = 12 // b - r guard: background is neutral grey
 const SAT_MAX = 0.08 // saturation guard (max-min)/max
 const GLOW_LOW = 14 // distance where the glow falloff starts
-const GLOW_HIGH = 78 // distance where the glow reaches full alpha
+const GLOW_HIGH = 118 // distance where the glow reaches full alpha
 const OUTLINE_RGB = [12, 16, 30] // near-black navy
 const OUTLINE_WIDTH = 3 // px at source scale
 const CRISP_MIN = 170 // alpha jump that counts as a real silhouette edge
@@ -52,7 +52,7 @@ const MIN_OUTLINE_SEED = 800 // crisp-edge components below this are art sparkle
 /** Targets keep the rendered footprint identical to the previous cutouts. */
 const TARGETS = [
   { source: 'image-6a9948cf9e4a1ac508121d6f4257d7f2.png', output: 'main-left.png', legacyHeight: 1138, outlineMode: 'contour' },
-  { source: 'image-6bb36ef2c20ec24bc9797ac9b3efbeef.png', output: 'main-right.png', legacyHeight: 1173, outlineMode: 'crisp' },
+  { source: 'image-6bb36ef2c20ec24bc9797ac9b3efbeef.png', output: 'main-right.png', legacyHeight: 1173, outlineMode: 'crisp', haloCap: true },
   { source: 'image-e99c5ec0c786850a0b1e36dab6c61ca5.png', output: 'main-vision.png', legacyHeight: 1195, outlineMode: 'crisp' },
   { source: 'image-96cfce7245921402c4187213eb06a4ab.png', output: 'chibi.png', legacyHeight: 734, outlineMode: 'contour' },
 ]
@@ -170,9 +170,9 @@ function buildAlpha(data, width, height, backgroundMask, reference) {
     const person = backgroundMask[p] ? 0 : 1
     alpha[p] = Math.max(person, glow) * 255
   }
-  for (let pass = 0; pass < 2; pass++) {
-    const blurred = boxBlurAlpha(alpha, width, height, 3)
-    for (let p = 0; p < width * height; p++) alpha[p] = Math.max(alpha[p], blurred[p] * 0.85)
+  for (let pass = 0; pass < 3; pass++) {
+    const blurred = boxBlurAlpha(alpha, width, height, pass === 2 ? 6 : 3)
+    for (let p = 0; p < width * height; p++) alpha[p] = Math.max(alpha[p], blurred[p] * 0.86)
   }
   // Re-solidify the interior: any pixel whose 5px-dilated neighbourhood is
   // fully non-background belongs to the figure, not to the falloff.
@@ -206,6 +206,50 @@ function buildAlpha(data, width, height, backgroundMask, reference) {
     }
   }
   return alpha
+}
+
+/**
+ * Halo-disk cap: the artwork's round glow reads as a solid porcelain plate on
+ * dark scenes because its interior is fully opaque. Detect the bright disk
+ * (centroid + radius of near-white opaque pixels above mid height) and fade
+ * its alpha radially so the disk turns into a real aura.
+ */
+function applyHaloCap(alpha, data, width, height) {
+  let sx = 0, sy = 0, sn = 0, rMax2 = 0
+  for (let y = 0; y < Math.floor(height * 0.55); y++) {
+    for (let x = 0; x < width; x++) {
+      const p = y * width + x
+      if (alpha[p] < 240) continue
+      const i = p * 4
+      const lum = (data[i] + data[i + 1] + data[i + 2]) / 3
+      if (lum < 215) continue
+      sx += x; sy += y; sn += 1
+    }
+  }
+  if (sn < 500) return
+  const cx = sx / sn, cy = sy / sn
+  for (let y = 0; y < Math.floor(height * 0.55); y++) {
+    for (let x = 0; x < width; x++) {
+      const p = y * width + x
+      if (alpha[p] < 240) continue
+      const i = p * 4
+      const lum = (data[i] + data[i + 1] + data[i + 2]) / 3
+      if (lum < 215) continue
+      const d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy)
+      if (d2 > rMax2) rMax2 = d2
+    }
+  }
+  const rMax = Math.sqrt(rMax2)
+  const rInner = rMax * 0.45
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const p = y * width + x
+      const d = Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy))
+      if (d <= rInner || d > rMax) continue
+      const cap = 255 - Math.round(((d - rInner) / (rMax - rInner)) * 135)
+      if (alpha[p] > cap) alpha[p] = cap
+    }
+  }
 }
 
 /**
@@ -316,6 +360,7 @@ async function processTarget(target) {
   const { data, width, height } = await loadRaw(target.source)
   const { mask: backgroundMask, reference } = floodBackground(data, width, height)
   const alpha = buildAlpha(data, width, height, backgroundMask, reference)
+  if (target.haloCap) applyHaloCap(alpha, data, width, height)
   const outline = withOutline
     ? buildOutline(alpha, width, height, target.outlineMode ?? 'crisp')
     : null
