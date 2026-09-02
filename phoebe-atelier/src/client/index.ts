@@ -33,6 +33,7 @@ import {
 } from './workspace-art.generated.ts'
 import './phoebe-atelier.module.css'
 import { PHOEBE_ATELIER_TITLEBAR_BRAND } from './titlebar-brand.ts'
+import { PHOEBE_ATELIER_COMPOSER_BRAND } from './composer-brand.ts'
 import { installPhoebeComposerCapsule } from './composer-capsule.ts'
 import { installPhoebeComposerScroll } from './composer-scroll.ts'
 import { installPhoebeCustomization } from './customization.ts'
@@ -384,6 +385,36 @@ function decorateWorkspaceTree(decoratedElements: Set<HTMLElement>): void {
       if (after.size > 0) decoratedElements.add(element)
     }
   }
+}
+
+/**
+ * Seat the PhoebeSeek wordmark directly above the composer card. Idempotent:
+ * the phase machine re-mounts the seat, so the observer re-runs this and the
+ * node is re-anchored when the seat's parent changes.
+ */
+function ensureComposerBrand(ownedNodes: Set<Element>): boolean {
+  const phaseRoot = document.querySelector<HTMLElement>(
+    "[data-phase='hero'], [data-phase='active'], [data-phase='settling']",
+  )
+  console.debug('[brand] enter, phaseRoot', !!phaseRoot)
+  if (!phaseRoot) { console.debug('[brand] exit: no phaseRoot'); return false }
+  const seat = phaseRoot.querySelector('[data-composer-seat]')
+  console.debug('[brand] seat', !!seat)
+  if (!seat) { console.debug('[brand] exit: no seat'); return false }
+  const existing = phaseRoot.querySelector("[data-skin-chrome='composer-brand']")
+  console.debug('[brand] existing', !!existing, 'sameParent', existing ? existing.parentElement === seat.parentElement : '-')
+  if (existing && existing.parentElement === seat.parentElement) return true
+  existing?.remove()
+  console.debug('[brand] inserting')
+  const brand = document.createElement('div')
+  brand.dataset.skinChrome = 'composer-brand'
+  brand.dataset.skinOwner = SKIN_OWNER
+  brand.setAttribute('aria-hidden', 'true')
+  brand.innerHTML = PHOEBE_ATELIER_COMPOSER_BRAND
+  seat.parentElement?.insertBefore(brand, seat)
+  ownedNodes.add(brand)
+  console.debug('[brand] inserted OK')
+  return true
 }
 
 /**
@@ -794,6 +825,7 @@ export function apply(ctx: Context): void {
     decorateWorkspaceTree(decoratedElements)
     ensureChatAreaStage(characterStage)
     ensureChatAreaChrome(topTrim, bottomTrim)
+    ensureComposerBrand(ownedNodes)
     ensureResizeObserved()
     const sidebar = document.querySelector<HTMLElement>(SIDEBAR_COLUMN_SELECTOR)
     if (sidebar === null) clearSidebarWidth()
@@ -878,6 +910,8 @@ export function apply(ctx: Context): void {
     if (!sidebarStructureChanged && chatStructureChanged) {
       ensureChatAreaStage(characterStage)
       ensureChatAreaChrome(topTrim, bottomTrim)
+      ensureComposerBrand(ownedNodes)
+    ensureComposerBrand(ownedNodes)
       ensureResizeObserved()
     }
     if (backdropChanged) syncBackdrop()
