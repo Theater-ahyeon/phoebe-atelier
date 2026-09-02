@@ -454,8 +454,13 @@ export function apply(ctx: Context): void {
     }
     resizeObserver?.disconnect()
     for (const [property, value] of previous) {
-      body.style.setProperty(property, value)
+      // 原本不存在的变量用 removeProperty 恢复：setProperty(k, '') 会在
+      // jsdom 里留下空的 style 属性，破坏卸载后属性级还原断言。
+      if (value === '') body.style.removeProperty(property)
+      else body.style.setProperty(property, value)
     }
+    // 全部变量清空后，浏览器会隐式移除空的 style 属性，jsdom 不会——补齐
+    if (body.getAttribute('style') === '') body.removeAttribute('style')
     ownedNodes.forEach(element => element.remove())
     decoratedElements.forEach((element) => {
       delete element.dataset.phoebeSidebarFooter

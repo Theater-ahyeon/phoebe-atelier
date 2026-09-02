@@ -116,24 +116,24 @@ const artVirtual = [
 const aliasPlugin = {
   name: 'phoebe-v2-art-urls',
   setup(build) {
-    for (const file of Object.keys(ASSETS)) {
-      build.onResolve({ filter: new RegExp('/' + file.replace('.', '\\.') + '$') }, () => ({
-        path: file,
-        namespace: 'phoebe-v2-art',
-      }))
-      build.onLoad({ filter: /.*/, namespace: 'phoebe-v2-art' }, () => ({
-        contents: artVirtual,
-        resolveDir: root,
-      }))
-    }
+    // 所有素材模块重定向到同一个虚拟实例（单一 __setPhoebeAssetBase 与
+    // 单一活绑定集合；多实例会导致 setter 只改到其中一份拷贝）
+    build.onResolve({ filter: new RegExp('/(' + Object.keys(ASSETS).map((f) => f.replace('.', '\\.')).join('|') + ')$') }, () => ({
+      path: 'phoebe-v2-art-virtual.mjs',
+      namespace: 'phoebe-v2-art',
+    }))
+    build.onLoad({ filter: /.*/, namespace: 'phoebe-v2-art' }, () => ({
+      contents: artVirtual,
+      resolveDir: root,
+    }))
   },
 }
 
-// 3) hooks.mjs: IIFE bundle + ESM defineSkinHooks 包装
+// 3) hooks.mjs: CJS bundle + ESM defineSkinHooks 包装（与分发仓库 lib 相同形态）
 const client = await build({
-  entryPoints: [join(root, 'src/client/index.ts')],
+  entryPoints: [join(root, 'scripts/v2-entry.ts')],
   bundle: true,
-  format: 'iife',
+  format: 'cjs',
   platform: 'browser',
   target: 'es2022',
   write: false,
@@ -157,6 +157,8 @@ const hooks = `/**
  * before apply); this module never injects the stylesheet itself.
  */
 var __skin = (function () {
+  var module = { exports: {} };
+  var exports = module.exports;
 ${body}
   return module.exports;
 })();
@@ -167,7 +169,9 @@ export default function defineSkinHooks() {
         var dispose = typeof fn === 'function' ? fn() : undefined;
         if (typeof dispose === 'function') ctx.onCleanup(dispose);
       };
-      __skin.__setPhoebeAssetBase(ctx.assetBase);
+      if (typeof ctx.assetBase === 'string' && ctx.assetBase !== '') {
+        __skin.__setPhoebeAssetBase(ctx.assetBase);
+      }
       __skin.apply({ effect: effect });
     },
   };
