@@ -29,7 +29,7 @@ const css = readFileSync(join(root, 'src/client/phoebe-atelier.module.css'), 'ut
 // 静态预览器不执行 hooks, 资产变量未定义。border-image-source 的 var 必须带
 // 兜底: 用 market/dist 整树拷贝出的资产相对路径 (assets/skins/<id>/assets/..),
 // 预览与试穿都能显示真实贴片; 运行时 hooks 以 ctx.assetBase 绝对 URL 覆盖。
-const SKIN_ASSET_DIR = 'assets/skins/phoebe-atelier/assets'
+const SKIN_ASSET_DIR = 'assets'
 const ART_FALLBACK_FILES = {
   'composer-frame-art': 'composer-frame.webp',
   'frame-gem-art': 'frame-gem.webp',
@@ -59,16 +59,32 @@ const FALLBACKS = Object.fromEntries([
   ['--phoebe-titlebar-height', '0px'],
 ])
 const scopedCss = () => {
-  // html[data-dsh-phoebe-*='v'] ... body[data-dsh-phoebe-atelier] 头合并为
-  // body[data-dsh-phoebe-atelier][data-dsh-phoebe-*='v']（属性顺序无关，
-  // 镜像观察器保证 body 上存在同名属性）。
+  // 契约要求官方 shell 基座: token 挂 :root、暗色挂官方 body[data-ds-dark-
+  // theme], 强制作用域由 skin-center 的 transformSkinCss 统一追加 (市场预
+  // 览器不执行 hooks, 自有 body 属性基座会让全部规则失效)。
+  //
+  // 1) customization 的 html 属性头 (运行时由 v2-entry 镜像到 body) 先并进
+  //    skin 属性头;
   let out = css.replace(
-    /((?:html\[data-dsh-phoebe-[a-z-]+(?:='[a-z-]+)'\])+)(\s+)body\[data-dsh-phoebe-atelier\]/g,
+    /((?:html\[data-dsh-phoebe-[a-z-]+(?:='[a-z-]+)?\])+)(\s+)body\[data-dsh-phoebe-atelier\]/g,
     (_m, htmlAttrs, gap) => `body[data-dsh-phoebe-atelier]${htmlAttrs.replaceAll('html[', '[')}${gap}`,
   )
+  // 2) 暗色变体改用官方属性;
+  out = out.replaceAll('body[data-dsh-phoebe-atelier][data-ds-dark-theme]', 'body[data-ds-dark-theme]')
+  // 3) 其余 skin 属性基座全部落到 :root (token 就位, 元素规则成为其后代,
+  //    transform 会把裸 :root 并进作用域);
+  out = out.replaceAll('body[data-dsh-phoebe-atelier]', ':root')
+  // 4) 带属性/伪类修饰的 :root 头转回 body (transform 只认裸 :root);
+  out = out.replaceAll(':root:not([data-ds-dark-theme])', 'body:not([data-ds-dark-theme])')
+  out = out.replaceAll(':root[', 'body[')
+  out = out.replace(/:root(\s+(?!\{))/g, 'body$1')
+  out = out.replaceAll(':root:', 'body:')
+  // 5) 兜底路径改为皮肤相对路径 (市场预览与皮肤中心上下文都能解析);
+  out = out.replaceAll('assets/skins/phoebe-atelier/assets/', 'assets/')
   for (const [k, fb] of Object.entries(FALLBACKS)) {
     out = out.replaceAll(`var(${k})`, `var(${k}, ${fb})`)
   }
+  out = out.replaceAll('assets/skins/phoebe-atelier/assets/', 'assets/')
   return out
 }
 
