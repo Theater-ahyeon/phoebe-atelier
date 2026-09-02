@@ -1,7 +1,7 @@
 /**
  * Empty-state composer capsule: when the skin setting 'composerMode' is
  * 'capsule', an empty, unfocused active composer collapses into a compact
- * pill ("✎ 给智能体发消息"); clicking the pill focuses the textarea to
+ * pill ("给智能体发消息"); clicking the pill focuses the textarea to
  * expand it, typing keeps it expanded, and any open popover (model picker,
  * mode list, attachments) keeps it expanded too. Ported from the PR #42 idea
  * but attribute-driven instead of document-level :has(): the module owns the
