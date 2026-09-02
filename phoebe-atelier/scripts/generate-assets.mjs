@@ -62,7 +62,6 @@ const GROUPS = [
     assets: [
       ['bottom-crest.png', 'PHOEBE_ATELIER_BOTTOM_CREST', 'Raster bottom-center crest.'],
       ['bottom-trim-tile.png', 'PHOEBE_ATELIER_BOTTOM_TRIM_TILE', 'Seamless bottom trim tile.'],
-      ['composer-crest.png', 'PHOEBE_ATELIER_COMPOSER_CREST', 'Small holy crest seated on the composer top border.'],
       ['frame-gem.png', 'PHOEBE_ATELIER_FRAME_GEM', 'Diamond knot for the sidebar frame edge midpoints (horizontal).'],
       ['frame-gem-v.png', 'PHOEBE_ATELIER_FRAME_GEM_V', 'Diamond knot for the sidebar frame edge midpoints (vertical).'],
       ['composer-frame.png', 'PHOEBE_ATELIER_COMPOSER_FRAME', 'Hollow porcelain-and-halo plate laid over the live composer controls.'],

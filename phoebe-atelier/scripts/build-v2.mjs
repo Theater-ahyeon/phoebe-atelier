@@ -31,7 +31,6 @@ const css = readFileSync(join(root, 'src/client/phoebe-atelier.module.css'), 'ut
 // 预览与试穿都能显示真实贴片; 运行时 hooks 以 ctx.assetBase 绝对 URL 覆盖。
 const SKIN_ASSET_DIR = 'assets/skins/phoebe-atelier/assets'
 const ART_FALLBACK_FILES = {
-  'composer-crest-art': 'composer-crest.webp',
   'composer-frame-art': 'composer-frame.webp',
   'frame-gem-art': 'frame-gem.webp',
   'frame-gem-v-art': 'frame-gem-v.webp',
@@ -90,7 +89,6 @@ const ASSETS = {
   'chrome-art.generated.ts': [
     ['PHOEBE_ATELIER_BOTTOM_CREST', 'bottom-crest.webp'],
     ['PHOEBE_ATELIER_BOTTOM_TRIM_TILE', 'bottom-trim-tile.webp'],
-    ['PHOEBE_ATELIER_COMPOSER_CREST', 'composer-crest.webp'],
     ['PHOEBE_ATELIER_COMPOSER_FRAME', 'composer-frame.webp'],
     ['PHOEBE_ATELIER_FRAME_GEM', 'frame-gem.webp'],
     ['PHOEBE_ATELIER_FRAME_GEM_V', 'frame-gem-v.webp'],

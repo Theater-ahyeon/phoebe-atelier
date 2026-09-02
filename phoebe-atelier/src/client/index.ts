@@ -27,7 +27,6 @@ import { PHOEBE_ATELIER_MAIN_RIGHT_VISION } from './vision-art.generated.ts'
 import {
   PHOEBE_ATELIER_BOTTOM_CREST,
   PHOEBE_ATELIER_BOTTOM_TRIM_TILE,
-  PHOEBE_ATELIER_COMPOSER_CREST,
   PHOEBE_ATELIER_COMPOSER_FRAME,
   PHOEBE_ATELIER_FRAME_GEM,
   PHOEBE_ATELIER_FRAME_GEM_V,
@@ -162,7 +161,6 @@ const BACKDROP_PROPERTIES = [
   '--phoebe-new-session-art',
   '--phoebe-sidebar-swag-art',
   '--phoebe-sidebar-corner-art',
-  '--phoebe-composer-crest-art',
   '--phoebe-composer-frame-art',
   '--phoebe-frame-gem-art',
   '--phoebe-frame-gem-v-art',
@@ -440,33 +438,6 @@ function ensureComposerBrand(ownedNodes: Set<Element>): boolean {
 }
 
 /**
- * Mount the holy crest pendant on the composer card's top rim. A real
- * element paints above the frame's border-image, which would otherwise cover
- * a background-layer crest completely. Idempotent per card; the observer
- * re-runs this when the phase machine re-mounts the card.
- */
-function ensureComposerCrest(ownedNodes: Set<Element>): boolean {
-  const cards = [...document.querySelectorAll<HTMLElement>('[data-composer-card]')]
-  if (cards.length === 0) return false
-  const phaseRoot = document.querySelector(
-    "[data-phase='hero'], [data-phase='active'], [data-phase='settling']",
-  )
-  const card = cards.find(candidate => phaseRoot?.contains(candidate)) ?? cards[0]
-  for (const other of cards) {
-    if (other === card) continue
-    other.querySelectorAll("[data-skin-chrome='composer-crest']").forEach(el => el.remove())
-  }
-  if (card.querySelector("[data-skin-chrome='composer-crest']")) return true
-  const crest = document.createElement('div')
-  crest.dataset.skinChrome = 'composer-crest'
-  crest.dataset.skinOwner = SKIN_OWNER
-  crest.setAttribute('aria-hidden', 'true')
-  card.appendChild(crest)
-  ownedNodes.add(crest)
-  return true
-}
-
-/**
  * Apply the skin-owned background and independently retractable chrome.
  * @param ctx - owning context whose effect retracts every DOM and CSS write.
  */
@@ -605,7 +576,6 @@ export function apply(ctx: Context): void {
   body.style.setProperty('--phoebe-new-session-art', `url(${PHOEBE_ATELIER_NEW_SESSION})`)
   body.style.setProperty('--phoebe-sidebar-swag-art', `url(${PHOEBE_ATELIER_SIDEBAR_SWAG})`)
   body.style.setProperty('--phoebe-sidebar-corner-art', `url(${PHOEBE_ATELIER_SIDEBAR_CORNER})`)
-  body.style.setProperty('--phoebe-composer-crest-art', `url(${PHOEBE_ATELIER_COMPOSER_CREST})`)
   body.style.setProperty('--phoebe-composer-frame-art', `url(${PHOEBE_ATELIER_COMPOSER_FRAME})`)
   body.style.setProperty('--phoebe-frame-gem-art', `url(${PHOEBE_ATELIER_FRAME_GEM})`)
   body.style.setProperty('--phoebe-frame-gem-v-art', `url(${PHOEBE_ATELIER_FRAME_GEM_V})`)
@@ -900,7 +870,6 @@ export function apply(ctx: Context): void {
   ensureChatAreaStage(characterStage)
   ensureChatAreaChrome(topTrim, bottomTrim)
   ensureComposerBrand(ownedNodes)
-  ensureComposerCrest(ownedNodes)
   ensureResizeObserved()
   const initialSidebar = document.querySelector<HTMLElement>(SIDEBAR_COLUMN_SELECTOR)
   if (initialSidebar) applySidebarWidth(initialSidebar.getBoundingClientRect().width)
@@ -916,8 +885,7 @@ export function apply(ctx: Context): void {
     ensureChatAreaStage(characterStage)
     ensureChatAreaChrome(topTrim, bottomTrim)
     ensureComposerBrand(ownedNodes)
-    ensureComposerCrest(ownedNodes)
-    ensureResizeObserved()
+      ensureResizeObserved()
     const sidebar = document.querySelector<HTMLElement>(SIDEBAR_COLUMN_SELECTOR)
     if (sidebar === null) clearSidebarWidth()
     else if (resizeObserver === undefined) applySidebarWidth(sidebar.getBoundingClientRect().width)
@@ -1025,16 +993,13 @@ export function apply(ctx: Context): void {
       ensureChatAreaStage(characterStage)
       ensureChatAreaChrome(topTrim, bottomTrim)
       ensureComposerBrand(ownedNodes)
-    ensureComposerCrest(ownedNodes)
-    ensureComposerBrand(ownedNodes)
-    ensureComposerCrest(ownedNodes)
-      ensureResizeObserved()
+      ensureComposerBrand(ownedNodes)
+        ensureResizeObserved()
     }
     if (backdropChanged) syncBackdrop()
     if (composerChanged) {
       syncComposerMotion()
-      ensureComposerCrest(ownedNodes)
-    }
+        }
     if (settingsStateChanged || projectedStateChanged) syncSettingsBackdropFrame()
   })
   observer.observe(body, {
