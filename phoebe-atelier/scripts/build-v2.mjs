@@ -226,7 +226,7 @@ const manifest = {
   tags: ['anime', 'phoebe', 'wuthering-waves', 'cathedral', 'gold', 'glass'],
   accent: '#cfa968',
   order: 15,
-  version: '0.1.0',
+  version: '0.2.0',
   license: 'CC BY-NC-SA 4.0',
   licenseUrl: 'https://github.com/Theater-ahyeon/phoebe-atelier/blob/main/phoebe-atelier/LICENSE',
   noticeUrl: 'https://github.com/Theater-ahyeon/phoebe-atelier/blob/main/phoebe-atelier/NOTICE',
