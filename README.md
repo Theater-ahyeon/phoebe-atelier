@@ -9,6 +9,33 @@ DeepSeek Harness Web GUI 的菲比主题皮肤分发仓库（含皮肤管理器�
 ![light](phoebe-atelier/preview/render-light-hero.png)
 ![dark](phoebe-atelier/preview/render-dark-hero.png)
 
+<!-- theater-ahyeon-readme-refresh: 2026-12-19 -->
+
+## At a glance
+
+辉弦圣堂 · 菲比 — Phoebe theme skin for DeepSeek Harness Web GUI (CC BY-NC-SA 4.0, fan work)
+
+| | |
+| --- | --- |
+| Primary technology | Project repository |
+| Default branch | `main` |
+| Local start | `See the sections below for the project-specific entry point.` |
+
+### Repository map
+
+```text
+phoebe-atelier/
+README.md
+scripts/
+skin-manager/
+TUTORIAL.md
+```
+
+### Documentation
+
+Continue with the detailed sections in this README.
+
+---
 ## 安装
 
 需要 pnpm ≥ 9，`#path:` 子目录语法（PowerShell 下 spec 必须用单引号包裹）：
